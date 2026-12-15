@@ -1,0 +1,1771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d0f14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Kolam Studio</title>
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #161922;
+    --surface-2: #1f2430;
+    --border: #2a3040;
+    --accent: #00e5ff;
+    --accent-dim: rgba(0, 229, 255, 0.14);
+    --primary: #0077ff;
+    --danger: #ff3b5c;
+    --success: #00d68f;
+    --text: #f0f3f8;
+    --muted: #8892a6;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+    touch-action: manipulation;
+    user-select: none;
+  }
+
+  /* Mobile App Shell */
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    max-width: 520px;
+    margin: 0 auto;
+    background: var(--bg);
+    position: relative;
+  }
+
+  /* Top App Bar */
+  .app-header {
+    padding: calc(12px + var(--safe-top)) 16px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+  }
+
+  .brand-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+  }
+
+  .brand span { color: var(--accent); }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    justify-content: flex-end;
+  }
+
+  .lang-toggle {
+    display: inline-flex;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 2px;
+    flex-shrink: 0;
+  }
+
+  .lang-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+
+  .lang-btn.active {
+    background: var(--accent);
+    color: #061018;
+  }
+
+  .status-pill {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    max-width: 150px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .status-pill.active {
+    color: var(--accent);
+    border-color: rgba(0, 229, 255, 0.35);
+    background: var(--accent-dim);
+  }
+
+  .status-pill.recording {
+    color: #fff;
+    background: rgba(255, 59, 92, 0.22);
+    border-color: var(--danger);
+  }
+
+  /* Main View Area */
+  .app-views {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .view {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 14px 16px 20px;
+    display: none;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .view.active {
+    display: flex;
+  }
+
+  /* Cards & Controls */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .section-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.9px;
+    color: var(--muted);
+  }
+
+  /* Input Preview Box */
+  .preview-box {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    max-height: 36dvh;
+    background: #080a0e;
+    border-radius: 14px;
+    border: 1.5px dashed var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .preview-box.has-image {
+    border-style: solid;
+    border-color: var(--border);
+  }
+
+  .preview-box canvas {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+
+  .empty-placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--muted);
+    pointer-events: none;
+    text-align: center;
+    padding: 16px;
+  }
+
+  .empty-placeholder svg {
+    width: 38px;
+    height: 38px;
+    opacity: 0.65;
+    stroke: var(--accent);
+  }
+
+  .empty-placeholder strong {
+    font-size: 0.9rem;
+    color: var(--text);
+  }
+
+  .empty-placeholder small {
+    font-size: 0.76rem;
+    color: var(--muted);
+  }
+
+  .hidden { display: none !important; }
+
+  /* Upload Buttons */
+  input[type=file] { display: none; }
+
+  .picker-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .btn {
+    appearance: none;
+    border: none;
+    border-radius: 12px;
+    min-height: 46px;
+    padding: 10px 14px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: transform 0.1s ease, opacity 0.15s ease, background 0.15s ease;
+    text-decoration: none;
+  }
+
+  .btn:active:not(:disabled) { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .btn-primary { background: var(--primary); }
+  .btn-accent { background: var(--accent); color: #061018; font-weight: 700; }
+  .btn-secondary { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }
+  .btn-danger { background: var(--danger); }
+  .btn-success { background: var(--success); color: #052015; font-weight: 700; }
+  .btn-full { width: 100%; }
+
+  /* Slider */
+  .slider-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.84rem;
+  }
+
+  .value-badge {
+    font-family: ui-monospace, SFMono-Regular, monospace;
+    font-size: 0.78rem;
+    background: var(--surface-2);
+    padding: 3px 8px;
+    border-radius: 6px;
+    color: var(--accent);
+    border: 1px solid var(--border);
+  }
+
+  input[type=range] {
+    width: 100%;
+    height: 28px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  /* Mobile Switch */
+  .switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0;
+    cursor: pointer;
+  }
+
+  .switch-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .switch-text span { font-size: 0.88rem; font-weight: 500; }
+  .switch-text small { font-size: 0.74rem; color: var(--muted); }
+
+  .switch {
+    position: relative;
+    width: 48px;
+    height: 28px;
+    flex-shrink: 0;
+  }
+
+  .switch input { opacity: 0; width: 0; height: 0; }
+
+  .switch-track {
+    position: absolute;
+    inset: 0;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    transition: 0.2s;
+  }
+
+  .switch-track::after {
+    content: "";
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    left: 3px;
+    top: 3px;
+    border-radius: 50%;
+    background: #fff;
+    transition: 0.2s;
+  }
+
+  .switch input:checked + .switch-track {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .switch input:checked + .switch-track::after {
+    transform: translateX(20px);
+    background: #061018;
+  }
+
+  /* Studio View */
+  .stage-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .canvas-container {
+    width: 100%;
+    max-height: 42dvh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #080a0e;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    transition: aspect-ratio 0.25s ease;
+  }
+
+  .canvas-container canvas {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+
+  /* Progress Bar */
+  .progress-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.75rem;
+    font-family: ui-monospace, SFMono-Regular, monospace;
+    color: var(--muted);
+  }
+
+  .progress-track {
+    flex: 1;
+    height: 6px;
+    background: var(--surface-2);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    transition: width 0.08s linear;
+  }
+
+  /* Horizontal Pill Chips */
+  .chip-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .chips-scroll {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .chips-scroll::-webkit-scrollbar { display: none; }
+
+  .chip {
+    flex-shrink: 0;
+    padding: 8px 13px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+
+  .chip.active {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .segmented {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 3px;
+    gap: 4px;
+  }
+
+  .seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    padding: 9px 10px;
+    border-radius: 9px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+
+  .seg-btn.active {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+  }
+
+  /* Action Dock inside Studio */
+  .action-dock {
+    display: grid;
+    grid-template-columns: 1fr 1.35fr;
+    gap: 10px;
+  }
+
+  /* Export Ready Banner */
+  .export-banner {
+    background: rgba(0, 214, 143, 0.12);
+    border: 1px solid rgba(0, 214, 143, 0.4);
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .export-banner-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--success);
+  }
+
+  /* Bottom Tab Bar */
+  .tab-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 6px 12px calc(8px + var(--safe-bottom));
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .tab-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    padding: 8px 6px;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+
+  .tab-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .tab-btn.active {
+    color: var(--accent);
+    background: var(--accent-dim);
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- TOP HEADER -->
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <span data-i18n="brandPrefix" style="color:var(--text);">Kolam</span> <span data-i18n="brandSuffix">Studio</span>
+    </div>
+    <div class="header-actions">
+      <div class="status-pill" id="statusPill" data-i18n="statusChoose">Choose an image</div>
+      <div class="lang-toggle" role="group" aria-label="Language">
+        <button class="lang-btn active" data-lang="en">EN</button>
+        <button class="lang-btn" data-lang="ta">தமிழ்</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN VIEWS -->
+  <main class="app-views">
+
+    <!-- VIEW 1: IMAGE INPUT -->
+    <section class="view active" id="inputView">
+      <div class="card">
+        <span class="section-label" data-i18n="sourceImage">1 · Source Image</span>
+
+        <div class="preview-box" id="previewBox">
+          <canvas id="sourceCanvas" width="480" height="480"></canvas>
+          <div class="empty-placeholder" id="emptyPlaceholder">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="3"/>
+              <circle cx="8.5" cy="8.5" r="1.5"/>
+              <path d="M21 15l-5-5L5 21"/>
+            </svg>
+            <strong data-i18n="selectTitle">Select or Capture Image</strong>
+            <small data-i18n="selectSub">Works best with clear silhouettes or line art</small>
+          </div>
+        </div>
+
+        <div class="picker-grid">
+          <label for="fileInput" class="btn btn-primary">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span data-i18n="gallery">Gallery</span>
+          </label>
+          <label for="cameraInput" class="btn btn-secondary">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <span data-i18n="camera">Camera</span>
+          </label>
+        </div>
+        <input type="file" id="fileInput" accept="image/*">
+        <input type="file" id="cameraInput" accept="image/*" capture="environment">
+      </div>
+
+      <div class="card">
+        <span class="section-label" data-i18n="traceSettings">2 · Trace Settings</span>
+
+        <div>
+          <div class="slider-header">
+            <span data-i18n="thresholdLabel">Contrast Threshold</span>
+            <span class="value-badge" id="threshVal">128</span>
+          </div>
+          <input type="range" id="threshold" min="10" max="250" value="128">
+        </div>
+
+        <label class="switch-row">
+          <div class="switch-text">
+            <span data-i18n="invertTitle">Invert Silhouette</span>
+            <small data-i18n="invertSub">Enable for dark lines on light background</small>
+          </div>
+          <span class="switch">
+            <input type="checkbox" id="invertToggle" checked>
+            <span class="switch-track"></span>
+          </span>
+        </label>
+      </div>
+
+      <button class="btn btn-accent btn-full" id="processBtn" disabled data-i18n="traceBtn">
+        Trace &amp; Create Video →
+      </button>
+    </section>
+
+    <!-- VIEW 2: VIDEO STUDIO -->
+    <section class="view" id="studioView">
+      <div class="stage-wrap">
+        <div class="canvas-container" id="canvasContainer" style="aspect-ratio: 9 / 16;">
+          <canvas id="renderCanvas" width="540" height="960"></canvas>
+        </div>
+
+        <div class="progress-row">
+          <span id="timeElapsed">0:00</span>
+          <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <span id="timeTotal">1:00</span>
+        </div>
+      </div>
+
+      <div class="export-banner hidden" id="exportBanner">
+        <div class="export-banner-top">
+          <span data-i18n="videoDownloaded">Video downloaded</span>
+          <button class="chip" id="dismissExportBtn" data-i18n="dismiss" style="padding:4px 10px;font-size:0.72rem;">Dismiss</button>
+        </div>
+        <div class="picker-grid">
+          <a class="btn btn-success" id="downloadLink" download="kolam.webm" data-i18n="saveAgain">Save Again</a>
+          <button class="btn btn-secondary" id="shareBtn" data-i18n="share">Share</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="chip-group">
+          <span class="section-label" data-i18n="bgTheme">Background Theme</span>
+          <div class="chips-scroll" id="themeChips">
+            <button class="chip active" data-value="brown_rice" data-i18n="themeMud">Mud Floor</button>
+            <button class="chip" data-value="black_rice" data-i18n="themeBlack">Black Floor</button>
+            <button class="chip" data-value="notebook_pen" data-i18n="themeNotebook">Notebook</button>
+            <button class="chip" data-value="empty" data-i18n="themeEmpty">Transparent</button>
+          </div>
+        </div>
+
+        <div class="chip-group">
+          <span class="section-label" data-i18n="drawStyle">Drawing Style</span>
+          <div class="segmented" id="styleSegmented">
+            <button class="seg-btn active" data-value="textured" data-i18n="styleTextured">Textured Rice</button>
+            <button class="seg-btn" data-value="smooth" data-i18n="styleSmooth">Smooth Line</button>
+          </div>
+        </div>
+
+        <div class="chip-group">
+          <span class="section-label" data-i18n="durationAspect">Duration &amp; Aspect Ratio</span>
+          <div class="chips-scroll" id="durationChips">
+            <button class="chip" data-value="30" data-i18n="dur30">30s · 9:16</button>
+            <button class="chip" data-value="45" data-i18n="dur45">45s · 9:16</button>
+            <button class="chip active" data-value="60" data-i18n="dur60">1m · 9:16</button>
+            <button class="chip" data-value="120" data-i18n="dur120">2m · 16:9</button>
+            <button class="chip" data-value="180" data-i18n="dur180">3m · 16:9</button>
+            <button class="chip" data-value="300" data-i18n="dur300">5m · 16:9</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-dock">
+        <button class="btn btn-secondary" id="playBtn" disabled data-i18n="playBtn">▶ Play</button>
+        <button class="btn btn-primary" id="recordBtn" disabled data-i18n="downloadBtn">⬇ Download Video</button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BOTTOM NAVIGATION -->
+  <nav class="tab-bar">
+    <button class="tab-btn active" id="tabInput" data-target="inputView">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="18" height="18" rx="3"/>
+        <circle cx="8.5" cy="8.5" r="1.5"/>
+        <path d="M21 15l-5-5L5 21"/>
+      </svg>
+      <span data-i18n="tabChoose">1. Choose Image</span>
+    </button>
+    <button class="tab-btn" id="tabStudio" data-target="studioView">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="23 7 16 12 23 17 23 7"/>
+        <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+      </svg>
+      <span data-i18n="tabMake">2. Make Video</span>
+    </button>
+  </nav>
+</div>
+
+<script>
+/* ============================================================
+   KOLAM STUDIO MOBILE APP
+   ============================================================ */
+
+const srcCanvas       = document.getElementById('sourceCanvas');
+const srcCtx          = srcCanvas.getContext('2d', { willReadFrequently: true });
+const renderCanvas    = document.getElementById('renderCanvas');
+const renderCtx       = renderCanvas.getContext('2d');
+const canvasContainer = document.getElementById('canvasContainer');
+const previewBox      = document.getElementById('previewBox');
+const emptyPlaceholder= document.getElementById('emptyPlaceholder');
+
+const fileInput       = document.getElementById('fileInput');
+const cameraInput     = document.getElementById('cameraInput');
+const processBtn      = document.getElementById('processBtn');
+const playBtn         = document.getElementById('playBtn');
+const recordBtn       = document.getElementById('recordBtn');
+const statusPill      = document.getElementById('statusPill');
+const invertToggle    = document.getElementById('invertToggle');
+const thresholdSlider = document.getElementById('threshold');
+const threshVal       = document.getElementById('threshVal');
+const progressFill    = document.getElementById('progressFill');
+const timeElapsedEl   = document.getElementById('timeElapsed');
+const timeTotalEl     = document.getElementById('timeTotal');
+
+const exportBanner    = document.getElementById('exportBanner');
+const downloadLink    = document.getElementById('downloadLink');
+const shareBtn        = document.getElementById('shareBtn');
+const dismissExportBtn= document.getElementById('dismissExportBtn');
+
+const tabBtns         = document.querySelectorAll('.tab-btn');
+const views           = document.querySelectorAll('.view');
+
+let currentTheme    = 'brown_rice';
+let currentStyle    = 'textured';
+let currentDuration = 60;
+
+let sourceImageData = null;
+let paths           = [];
+let rawPaths        = [];
+let totalLength     = 0;
+let animFrame       = null;
+let recorder        = null;
+let recordedChunks  = [];
+let lastVideoBlob   = null;
+let lastVideoName   = 'kolam.webm';
+let isPlaying       = false;
+let isExporting     = false;
+let exportCancelled = false;
+
+let bgTextureCanvas = document.createElement('canvas');
+let staticGrains    = [];
+
+let RENDER_W = 540;
+let RENDER_H = 960;
+const GRAIN_DENSITY = 4;
+
+/* ---------------- Localization (EN / TA) ---------------- */
+const I18N = {
+  en: {
+    brandPrefix: 'Kolam',
+    brandSuffix: 'Studio',
+    statusChoose: 'Choose an image',
+    statusLoaded: 'Loaded {w}×{h}',
+    statusTracing: 'Tracing paths…',
+    statusNoPaths: 'No paths found. Adjust threshold',
+    statusPathsReady: '{n} paths ready',
+    statusPlaying: 'Playing preview…',
+    statusPreviewDone: 'Preview complete',
+    statusStopped: 'Stopped',
+    statusCreating: 'Creating video…',
+    statusCreatingPct: 'Downloading {p}%',
+    statusDownloaded: 'Video downloaded!',
+    statusUnsupported: 'Video download not supported here',
+    sourceImage: '1 · Source Image',
+    selectTitle: 'Select or Capture Image',
+    selectSub: 'Works best with clear silhouettes or line art',
+    gallery: 'Gallery',
+    camera: 'Camera',
+    traceSettings: '2 · Trace Settings',
+    thresholdLabel: 'Contrast Threshold',
+    invertTitle: 'Invert Silhouette',
+    invertSub: 'Enable for dark lines on light background',
+    traceBtn: 'Trace & Create Video →',
+    videoDownloaded: 'Video downloaded',
+    dismiss: 'Dismiss',
+    saveAgain: 'Save Again',
+    share: 'Share',
+    bgTheme: 'Background Theme',
+    themeMud: 'Mud Floor',
+    themeBlack: 'Black Floor',
+    themeNotebook: 'Notebook',
+    themeEmpty: 'Transparent',
+    drawStyle: 'Drawing Style',
+    styleTextured: 'Textured Rice',
+    styleSmooth: 'Smooth Line',
+    durationAspect: 'Duration & Aspect Ratio',
+    dur30: '30s · 9:16',
+    dur45: '45s · 9:16',
+    dur60: '1m · 9:16',
+    dur120: '2m · 16:9',
+    dur180: '3m · 16:9',
+    dur300: '5m · 16:9',
+    playBtn: '▶ Play',
+    stopBtn: '⏹ Stop',
+    downloadBtn: '⬇ Download Video',
+    cancelBtn: '⏹ Cancel',
+    tabChoose: '1. Choose Image',
+    tabMake: '2. Make Video'
+  },
+  ta: {
+    brandPrefix: 'கோலம்',
+    brandSuffix: 'ஸ்டுடியோ',
+    statusChoose: 'படத்தைத் தேர்ந்தெடுக்கவும்',
+    statusLoaded: 'ஏற்றப்பட்டது {w}×{h}',
+    statusTracing: 'கோடுகள் கண்டறியப்படுகின்றன…',
+    statusNoPaths: 'கோடுகள் இல்லை. அளவை மாற்றவும்',
+    statusPathsReady: '{n} கோடுகள் தயார்',
+    statusPlaying: 'முன்னோட்டம் இயங்குகிறது…',
+    statusPreviewDone: 'முன்னோட்டம் முடிந்தது',
+    statusStopped: 'நிறுத்தப்பட்டது',
+    statusCreating: 'வீடியோ உருவாகிறது…',
+    statusCreatingPct: 'பதிவிறக்கம் {p}%',
+    statusDownloaded: 'வீடியோ பதிவிறக்கப்பட்டது!',
+    statusUnsupported: 'இந்த உலாவியில் பதிவிறக்கம் ஆதரிக்கப்படவில்லை',
+    sourceImage: '1 · மூலப் படம்',
+    selectTitle: 'படத்தைத் தேர்ந்தெடுக்கவும் அல்லது எடுக்கவும்',
+    selectSub: 'தெளிவான கோட்டு ஓவியங்கள் சிறப்பாக இருக்கும்',
+    gallery: 'கேலரி',
+    camera: 'கேமரா',
+    traceSettings: '2 · அமைப்புகள்',
+    thresholdLabel: 'தெளிவு அளவு',
+    invertTitle: 'படத்தை தலைகீழாக்கு',
+    invertSub: 'வெள்ளை பின்னணியில் கருப்பு கோடுகளுக்கு',
+    traceBtn: 'தொடர்ந்து வீடியோ உருவாக்கு →',
+    videoDownloaded: 'வீடியோ பதிவிறக்கப்பட்டது',
+    dismiss: 'மூடு',
+    saveAgain: 'மீண்டும் சேமி',
+    share: 'பகிர்',
+    bgTheme: 'பின்னணி தீம்',
+    themeMud: 'மண் தரை',
+    themeBlack: 'கருப்பு தரை',
+    themeNotebook: 'நோட்டுப் புத்தகம்',
+    themeEmpty: 'வெற்று பின்னணி',
+    drawStyle: 'வரையும் பாணி',
+    styleTextured: 'அரிசி மாவு',
+    styleSmooth: 'மென்மையான கோடு',
+    durationAspect: 'நேரம் & அளவு',
+    dur30: '30வி · 9:16',
+    dur45: '45வி · 9:16',
+    dur60: '1நி · 9:16',
+    dur120: '2நி · 16:9',
+    dur180: '3நி · 16:9',
+    dur300: '5நி · 16:9',
+    playBtn: '▶ இயக்கு',
+    stopBtn: '⏹ நிறுத்து',
+    downloadBtn: '⬇ வீடியோ பதிவிறக்கு',
+    cancelBtn: '⏹ ரத்து செய்',
+    tabChoose: '1. படம் தேர்வு',
+    tabMake: '2. வீடியோ செய்'
+  }
+};
+
+let currentLang = 'en';
+try {
+  const savedLang = localStorage.getItem('kolam_lang');
+  if (savedLang === 'ta' || savedLang === 'en') currentLang = savedLang;
+} catch (_) {}
+
+let lastStatusKey = 'statusChoose';
+let lastStatusVars = {};
+let lastStatusState = '';
+
+function t(key, vars = {}) {
+  let str = (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || key;
+  for (const [k, v] of Object.entries(vars)) {
+    str = str.replace(`{${k}}`, v);
+  }
+  return str;
+}
+
+function setStatus(key, vars = {}, state = '') {
+  lastStatusKey = key;
+  lastStatusVars = vars;
+  lastStatusState = state;
+  statusPill.textContent = t(key, vars);
+  statusPill.className = 'status-pill' + (state ? ' ' + state : '');
+}
+
+function applyLanguage(lang) {
+  currentLang = lang;
+  document.documentElement.lang = lang;
+  try { localStorage.setItem('kolam_lang', lang); } catch (_) {}
+
+  document.querySelectorAll('.lang-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.lang === lang);
+  });
+
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.dataset.i18n;
+    el.textContent = t(key);
+  });
+
+  playBtn.textContent = (isPlaying && !isExporting) ? t('stopBtn') : t('playBtn');
+  recordBtn.textContent = isExporting ? t('cancelBtn') : t('downloadBtn');
+  statusPill.textContent = t(lastStatusKey, lastStatusVars);
+}
+
+document.querySelectorAll('.lang-btn').forEach(btn => {
+  btn.addEventListener('click', () => applyLanguage(btn.dataset.lang));
+});
+
+function formatTime(secs) {
+  const s = Math.max(0, Math.floor(secs));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${r.toString().padStart(2, '0')}`;
+}
+
+function switchTab(targetId) {
+  views.forEach(v => v.classList.toggle('active', v.id === targetId));
+  tabBtns.forEach(b => b.classList.toggle('active', b.dataset.target === targetId));
+}
+
+tabBtns.forEach(btn => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.target));
+});
+
+/* ---------------- Controls Binding ---------------- */
+thresholdSlider.addEventListener('input', () => {
+  threshVal.textContent = thresholdSlider.value;
+});
+
+document.getElementById('themeChips').addEventListener('click', e => {
+  const chip = e.target.closest('.chip');
+  if (!chip) return;
+  document.querySelectorAll('#themeChips .chip').forEach(c => c.classList.remove('active'));
+  chip.classList.add('active');
+  currentTheme = chip.dataset.value;
+  if (paths.length) {
+    generateBackgroundTexture();
+    drawFrame(1);
+  }
+});
+
+document.getElementById('styleSegmented').addEventListener('click', e => {
+  const btn = e.target.closest('.seg-btn');
+  if (!btn) return;
+  document.querySelectorAll('#styleSegmented .seg-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentStyle = btn.dataset.value;
+  if (paths.length) drawFrame(1);
+});
+
+document.getElementById('durationChips').addEventListener('click', e => {
+  const chip = e.target.closest('.chip');
+  if (!chip) return;
+  document.querySelectorAll('#durationChips .chip').forEach(c => c.classList.remove('active'));
+  chip.classList.add('active');
+  currentDuration = parseInt(chip.dataset.value, 10);
+  timeTotalEl.textContent = formatTime(currentDuration);
+
+  if (currentDuration <= 60) {
+    RENDER_W = 540; RENDER_H = 960;
+    canvasContainer.style.aspectRatio = '9 / 16';
+  } else {
+    RENDER_W = 960; RENDER_H = 540;
+    canvasContainer.style.aspectRatio = '16 / 9';
+  }
+  renderCanvas.width = RENDER_W;
+  renderCanvas.height = RENDER_H;
+
+  if (paths.length) {
+    scalePathsAndGenerateGrains();
+    generateBackgroundTexture();
+    drawFrame(1);
+  }
+});
+
+/* ---------------- 1. Image Loading ---------------- */
+let originalImageW = 0, originalImageH = 0;
+
+function handleSelectedFile(file) {
+  if (!file) return;
+  const img = new Image();
+  const objectUrl = URL.createObjectURL(file);
+  img.onload = () => {
+    URL.revokeObjectURL(objectUrl);
+    const scale = Math.min(480 / img.width, 480 / img.height, 1);
+    const w = Math.round(img.width * scale);
+    const h = Math.round(img.height * scale);
+    originalImageW = w;
+    originalImageH = h;
+
+    srcCanvas.width = w;
+    srcCanvas.height = h;
+    srcCtx.fillStyle = '#000';
+    srcCtx.fillRect(0, 0, w, h);
+    srcCtx.drawImage(img, 0, 0, w, h);
+    sourceImageData = srcCtx.getImageData(0, 0, w, h);
+
+    previewBox.classList.add('has-image');
+    emptyPlaceholder.classList.add('hidden');
+    processBtn.disabled = false;
+    playBtn.disabled = true;
+    recordBtn.disabled = true;
+    paths = [];
+    staticGrains = [];
+    exportBanner.classList.add('hidden');
+    setStatus('statusLoaded', { w, h }, 'active');
+  };
+  img.src = objectUrl;
+}
+
+fileInput.addEventListener('change', e => handleSelectedFile(e.target.files[0]));
+cameraInput.addEventListener('change', e => handleSelectedFile(e.target.files[0]));
+
+/* ---------------- 2. Binarize & Trace ---------------- */
+function binarize(imageData, threshold, forceInvert) {
+  const { data, width, height } = imageData;
+  const binary = new Uint8Array(width * height);
+  for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+    const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    let isLine = lum > threshold;
+    if (forceInvert) isLine = !isLine;
+    binary[p] = isLine ? 1 : 0;
+  }
+  return { binary, width, height };
+}
+
+function traceContours(binary, width, height) {
+  const visited = new Uint8Array(width * height);
+  rawPaths = [];
+  const idx = (x, y) => y * width + x;
+  const dx = [0, 1, 1, 1, 0, -1, -1, -1];
+  const dy = [-1, -1, 0, 1, 1, 1, 0, -1];
+
+  function get(x, y) {
+    if (x < 0 || y < 0 || x >= width || y >= height) return 0;
+    return binary[idx(x, y)];
+  }
+
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      if (binary[idx(x, y)] === 1 && !visited[idx(x, y)]) {
+        const pts = [];
+        let cx = x, cy = y, startX = x, startY = y, dir = 0;
+        let foundStart = false;
+        for (let d = 0; d < 8; d++) {
+          if (get(x + dx[d], y + dy[d]) === 0) { dir = d; foundStart = true; break; }
+        }
+        if (!foundStart) continue;
+
+        let iter = 0;
+        while (iter < width * height) {
+          visited[idx(cx, cy)] = 1;
+          pts.push({ x: cx, y: cy });
+          iter++;
+          let foundNext = false;
+          for (let i = 0; i < 8; i++) {
+            const checkDir = (dir + 5 + i) % 8;
+            const nx = cx + dx[checkDir], ny = cy + dy[checkDir];
+            if (get(nx, ny) === 1) { cx = nx; cy = ny; dir = checkDir; foundNext = true; break; }
+          }
+          if (!foundNext || (cx === startX && cy === startY && pts.length > 4)) break;
+        }
+
+        if (pts.length > 15) {
+          const simplified = [{ x: pts[0].x, y: pts[0].y }];
+          let lx = pts[0].x, ly = pts[0].y;
+          for (let i = 1; i < pts.length; i++) {
+            if (Math.hypot(pts[i].x - lx, pts[i].y - ly) > 3) {
+              simplified.push(pts[i]);
+              lx = pts[i].x;
+              ly = pts[i].y;
+            }
+          }
+          rawPaths.push(simplified);
+        }
+      }
+    }
+  }
+}
+
+/* ---------------- 3. Scaling & Static Grains ---------------- */
+function scalePathsAndGenerateGrains() {
+  if (!rawPaths.length) return;
+
+  const padding = 80;
+  const availW = RENDER_W - padding * 2;
+  const availH = RENDER_H - padding * 2;
+
+  const scale = Math.min(availW / originalImageW, availH / originalImageH);
+  const offsetX = (RENDER_W - originalImageW * scale) / 2;
+  const offsetY = (RENDER_H - originalImageH * scale) / 2;
+
+  paths = [];
+  staticGrains = [];
+  let accumulatedLength = 0;
+
+  for (const rawPts of rawPaths) {
+    const scaledPts = rawPts.map(pt => ({
+      x: pt.x * scale + offsetX,
+      y: pt.y * scale + offsetY
+    }));
+
+    let len = 0;
+    for (let i = 1; i < scaledPts.length; i++) {
+      len += Math.hypot(scaledPts[i].x - scaledPts[i - 1].x, scaledPts[i].y - scaledPts[i - 1].y);
+    }
+
+    if (len > 5) {
+      paths.push({ points: scaledPts, length: len });
+
+      for (let i = 1; i < scaledPts.length; i++) {
+        const d = Math.hypot(scaledPts[i].x - scaledPts[i - 1].x, scaledPts[i].y - scaledPts[i - 1].y);
+        const steps = Math.max(1, Math.floor(d * GRAIN_DENSITY));
+
+        for (let s = 0; s < steps; s++) {
+          const t = s / steps;
+          const px = scaledPts[i - 1].x + (scaledPts[i].x - scaledPts[i - 1].x) * t;
+          const py = scaledPts[i - 1].y + (scaledPts[i].y - scaledPts[i - 1].y) * t;
+
+          const angle = Math.random() * Math.PI * 2;
+          const radius = Math.random() * 3.5;
+
+          staticGrains.push({
+            x: px + Math.cos(angle) * radius,
+            y: py + Math.sin(angle) * radius,
+            size: Math.random() * 1.5 + 0.5,
+            triggerLength: accumulatedLength + (len * t)
+          });
+        }
+      }
+      accumulatedLength += len;
+    }
+  }
+
+  totalLength = paths.reduce((s, p) => s + p.length, 0);
+}
+
+processBtn.addEventListener('click', () => {
+  if (!sourceImageData) return;
+  setStatus('statusTracing', {}, 'active');
+  processBtn.disabled = true;
+
+  setTimeout(() => {
+    const { binary, width, height } = binarize(
+      sourceImageData,
+      parseInt(thresholdSlider.value, 10),
+      invertToggle.checked
+    );
+    traceContours(binary, width, height);
+    processBtn.disabled = false;
+
+    if (!rawPaths.length) {
+      setStatus('statusNoPaths');
+      return;
+    }
+
+    scalePathsAndGenerateGrains();
+    setStatus('statusPathsReady', { n: paths.length }, 'active');
+    playBtn.disabled = false;
+    recordBtn.disabled = false;
+
+    generateBackgroundTexture();
+    drawFrame(1);
+    progressFill.style.width = '100%';
+    timeElapsedEl.textContent = formatTime(currentDuration);
+    timeTotalEl.textContent = formatTime(currentDuration);
+    switchTab('studioView');
+  }, 40);
+});
+
+/* ---------------- 4. Background Generation ---------------- */
+function generateBackgroundTexture() {
+  bgTextureCanvas.width = RENDER_W;
+  bgTextureCanvas.height = RENDER_H;
+  const ctx = bgTextureCanvas.getContext('2d');
+
+  ctx.clearRect(0, 0, RENDER_W, RENDER_H);
+
+  if (currentTheme === 'brown_rice') {
+    ctx.fillStyle = '#2a1e18';
+    ctx.fillRect(0, 0, RENDER_W, RENDER_H);
+    for (let i = 0; i < 6000; i++) {
+      ctx.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.05)';
+      ctx.fillRect(Math.random() * RENDER_W, Math.random() * RENDER_H, 2, 2);
+    }
+  } else if (currentTheme === 'black_rice') {
+    ctx.fillStyle = '#0a0c10';
+    ctx.fillRect(0, 0, RENDER_W, RENDER_H);
+  } else if (currentTheme === 'notebook_pen') {
+    ctx.fillStyle = '#f4f1ea';
+    ctx.fillRect(0, 0, RENDER_W, RENDER_H);
+    ctx.strokeStyle = '#a4c2d1';
+    ctx.lineWidth = 1;
+    for (let y = 20; y < RENDER_H; y += 24) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(RENDER_W, y); ctx.stroke();
+    }
+    ctx.strokeStyle = '#e6a8a8';
+    ctx.beginPath(); ctx.moveTo(40, 0); ctx.lineTo(40, RENDER_H); ctx.stroke();
+  }
+
+  if (currentTheme === 'empty') {
+    renderCanvas.style.backgroundImage = 'linear-gradient(45deg, #222 25%, transparent 25%), linear-gradient(-45deg, #222 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #222 75%), linear-gradient(-45deg, transparent 75%, #222 75%)';
+    renderCanvas.style.backgroundSize = '20px 20px';
+    renderCanvas.style.backgroundPosition = '0 0, 0 10px, 10px -10px, -10px 0px';
+  } else {
+    renderCanvas.style.backgroundImage = 'none';
+    renderCanvas.style.backgroundColor = '#080a0e';
+  }
+}
+
+/* ---------------- 5. Render & White Chalk Stick SVG ---------------- */
+const chalkStickSVG = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <linearGradient id="chalkBody" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#d4d8df"/>
+      <stop offset="35%" stop-color="#ffffff"/>
+      <stop offset="70%" stop-color="#f5f6f8"/>
+      <stop offset="100%" stop-color="#b8bec8"/>
+    </linearGradient>
+    <linearGradient id="chalkTip" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#dcdfe6"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Subtle chalk dust at tip (10,10) -->
+  <circle cx="10" cy="10" r="2.2" fill="#ffffff" opacity="0.85"/>
+  <circle cx="7" cy="13" r="1" fill="#ffffff" opacity="0.55"/>
+  <circle cx="14" cy="7" r="1" fill="#ffffff" opacity="0.55"/>
+
+  <!-- Chalk stick angled from (10,10) down-right -->
+  <g transform="translate(10, 10) rotate(-45)">
+    <!-- Worn tapered chalk tip -->
+    <path d="M -3 0 Q 0 -3 3 0 L 7 14 L -7 14 Z" fill="url(#chalkTip)"/>
+    <!-- Cylindrical chalk stick body -->
+    <rect x="-7" y="13" width="14" height="68" rx="2" fill="url(#chalkBody)"/>
+    <!-- Top flat end of chalk stick -->
+    <ellipse cx="0" cy="81" rx="7" ry="2.5" fill="#cfd4dc"/>
+    <!-- Subtle matte chalk texture specks -->
+    <circle cx="-2" cy="28" r="0.8" fill="#bfc5cf" opacity="0.55"/>
+    <circle cx="3" cy="44" r="0.9" fill="#bfc5cf" opacity="0.5"/>
+    <circle cx="-3" cy="58" r="0.7" fill="#bfc5cf" opacity="0.5"/>
+    <circle cx="2" cy="69" r="0.8" fill="#bfc5cf" opacity="0.45"/>
+  </g>
+</svg>`;
+
+const chalkImage = new Image();
+chalkImage.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(chalkStickSVG);
+
+function drawFrame(progress, targetCtx = renderCtx) {
+  if (!sourceImageData) return;
+
+  targetCtx.clearRect(0, 0, RENDER_W, RENDER_H);
+  targetCtx.drawImage(bgTextureCanvas, 0, 0);
+
+  const target = totalLength * progress;
+
+  let lineColor, lineWidth, shadowColor = null;
+
+  if (currentTheme === 'brown_rice') { lineColor = '#fdfbf7'; lineWidth = 5; }
+  else if (currentTheme === 'black_rice') { lineColor = '#ffffff'; lineWidth = 5; }
+  else if (currentTheme === 'notebook_pen') { lineColor = '#1a365d'; lineWidth = 3; }
+  else { lineColor = '#00e5ff'; lineWidth = 4; shadowColor = '#00e5ff'; }
+
+  targetCtx.strokeStyle = lineColor;
+  targetCtx.fillStyle = lineColor;
+  targetCtx.lineWidth = lineWidth;
+  targetCtx.lineCap = 'round';
+  targetCtx.lineJoin = 'round';
+
+  if (shadowColor) { targetCtx.shadowColor = shadowColor; targetCtx.shadowBlur = 15; }
+  else { targetCtx.shadowBlur = 0; }
+
+  let penTipX = RENDER_W / 2, penTipY = RENDER_H / 2;
+
+  if (currentStyle === 'textured') {
+    for (const grain of staticGrains) {
+      if (grain.triggerLength <= target) {
+        targetCtx.beginPath();
+        targetCtx.arc(grain.x, grain.y, grain.size, 0, Math.PI * 2);
+        targetCtx.fill();
+
+        if (grain.triggerLength > target - 15) {
+          penTipX = grain.x;
+          penTipY = grain.y;
+        }
+      }
+    }
+  } else {
+    let drawn = 0;
+    for (const path of paths) {
+      if (drawn >= target) break;
+      const pts = path.points;
+      let segLen = 0;
+
+      for (let i = 1; i < pts.length; i++) {
+        const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+        const remaining = target - drawn;
+
+        let drawToX = pts[i].x;
+        let drawToY = pts[i].y;
+        let isPartial = false;
+
+        if (segLen + d > remaining) {
+          const t = (remaining - segLen) / d;
+          drawToX = pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t;
+          drawToY = pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t;
+          isPartial = true;
+        }
+
+        targetCtx.beginPath();
+        targetCtx.moveTo(pts[i - 1].x, pts[i - 1].y);
+        targetCtx.lineTo(drawToX, drawToY);
+        targetCtx.stroke();
+
+        penTipX = drawToX;
+        penTipY = drawToY;
+
+        segLen += d;
+        if (isPartial) break;
+      }
+      drawn += path.length;
+    }
+  }
+
+  // DRAW WHITE CHALK STICK
+  if (progress > 0 && progress < 1 && chalkImage.complete) {
+    const chalkSize = Math.round(Math.min(RENDER_W, RENDER_H) * 0.2);
+    const tipOffset = (10 / 120) * chalkSize;
+    const tilt = Math.sin(progress * Math.PI * 24) * 0.04;
+    const sprinkleScale = currentStyle === 'textured'
+      ? 1 + Math.sin(progress * Math.PI * 60) * 0.025
+      : 1;
+
+    targetCtx.save();
+    targetCtx.translate(penTipX, penTipY);
+    targetCtx.rotate(tilt);
+    targetCtx.scale(sprinkleScale, sprinkleScale);
+    targetCtx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+    targetCtx.shadowBlur = 10;
+    targetCtx.shadowOffsetX = 3;
+    targetCtx.shadowOffsetY = 6;
+    targetCtx.drawImage(chalkImage, -tipOffset, -tipOffset, chalkSize, chalkSize);
+    targetCtx.restore();
+  }
+
+  targetCtx.shadowBlur = 0;
+}
+
+/* ---------------- 6. Play, Stop & Fast Video Download ---------------- */
+class MiniWebMMuxer {
+  constructor(width, height, durationMs) {
+    this.width = width;
+    this.height = height;
+    this.durationMs = durationMs;
+    this.chunks = [];
+    this.clusterStartMs = -1;
+    this.clusterBlocks = [];
+    this._writeHeader();
+  }
+
+  _ebmlSize(len) {
+    if (len < 0x7F) return new Uint8Array([0x80 | len]);
+    if (len < 0x3FFF) return new Uint8Array([0x40 | (len >> 8), len & 0xFF]);
+    if (len < 0x1FFFFF) return new Uint8Array([0x20 | (len >> 16), (len >> 8) & 0xFF, len & 0xFF]);
+    return new Uint8Array([0x10 | (len >> 24), (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF]);
+  }
+
+  _el(idBytes, data) {
+    const size = this._ebmlSize(data.length);
+    const out = new Uint8Array(idBytes.length + size.length + data.length);
+    out.set(idBytes, 0);
+    out.set(size, idBytes.length);
+    out.set(data, idBytes.length + size.length);
+    return out;
+  }
+
+  _concat(arrays) {
+    const total = arrays.reduce((s, a) => s + a.length, 0);
+    const out = new Uint8Array(total);
+    let off = 0;
+    for (const a of arrays) { out.set(a, off); off += a.length; }
+    return out;
+  }
+
+  _uint(n) {
+    const bytes = [];
+    do { bytes.unshift(n & 0xFF); n = Math.floor(n / 256); } while (n > 0);
+    return new Uint8Array(bytes);
+  }
+
+  _str(s) { return new TextEncoder().encode(s); }
+
+  _float64(v) {
+    const buf = new ArrayBuffer(8);
+    new DataView(buf).setFloat64(0, v, false);
+    return new Uint8Array(buf);
+  }
+
+  _writeHeader() {
+    const ebml = this._el([0x1A, 0x45, 0xDF, 0xA3], this._concat([
+      this._el([0x42, 0x86], new Uint8Array([1])),
+      this._el([0x42, 0xF7], new Uint8Array([1])),
+      this._el([0x42, 0xF2], new Uint8Array([4])),
+      this._el([0x42, 0xF3], new Uint8Array([8])),
+      this._el([0x42, 0x82], this._str('webm')),
+      this._el([0x42, 0x87], new Uint8Array([2])),
+      this._el([0x42, 0x85], new Uint8Array([2]))
+    ]));
+
+    const info = this._el([0x15, 0x49, 0xA9, 0x66], this._concat([
+      this._el([0x2A, 0xD7, 0xB1], this._uint(1000000)),
+      this._el([0x44, 0x89], this._float64(this.durationMs)),
+      this._el([0x4D, 0x80], this._str('KolamStudio')),
+      this._el([0x57, 0x41], this._str('KolamStudio'))
+    ]));
+
+    const tracks = this._el([0x16, 0x54, 0xAE, 0x6B], this._el([0xAE], this._concat([
+      this._el([0xD7], new Uint8Array([1])),
+      this._el([0x73, 0xC5], new Uint8Array([1])),
+      this._el([0x83], new Uint8Array([1])),
+      this._el([0x86], this._str('V_VP8')),
+      this._el([0xE0], this._concat([
+        this._el([0xB0], this._uint(this.width)),
+        this._el([0xBA], this._uint(this.height))
+      ]))
+    ])));
+
+    const segHeader = new Uint8Array([0x18, 0x53, 0x80, 0x67, 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]);
+    this.chunks.push(ebml, segHeader, info, tracks);
+  }
+
+  _flushCluster() {
+    if (!this.clusterBlocks.length) return;
+    const tc = this._el([0xE7], this._uint(this.clusterStartMs));
+    const cluster = this._el([0x1F, 0x43, 0xB6, 0x75], this._concat([tc, ...this.clusterBlocks]));
+    this.chunks.push(cluster);
+    this.clusterBlocks = [];
+  }
+
+  addFrame(data, timestampMs, isKey) {
+    if (this.clusterStartMs < 0 || (isKey && timestampMs - this.clusterStartMs >= 2000)) {
+      this._flushCluster();
+      this.clusterStartMs = timestampMs;
+    }
+    const rel = Math.max(0, Math.round(timestampMs - this.clusterStartMs));
+    const block = new Uint8Array(4 + data.length);
+    block[0] = 0x81;
+    block[1] = (rel >> 8) & 0xFF;
+    block[2] = rel & 0xFF;
+    block[3] = isKey ? 0x80 : 0x00;
+    block.set(data, 4);
+    this.clusterBlocks.push(this._el([0xA3], block));
+  }
+
+  finish() {
+    this._flushCluster();
+    return new Blob(this.chunks, { type: 'video/webm' });
+  }
+}
+
+function finishDownloadedBlob(blob, ext) {
+  lastVideoBlob = blob;
+  lastVideoName = `kolam-${currentDuration}s.${ext}`;
+
+  const url = URL.createObjectURL(blob);
+  downloadLink.href = url;
+  downloadLink.download = lastVideoName;
+  downloadLink.click();
+
+  shareBtn.style.display = (navigator.canShare && navigator.share) ? 'inline-flex' : 'none';
+  exportBanner.classList.remove('hidden');
+  setStatus('statusDownloaded', {}, 'active');
+}
+
+function resetExportUI() {
+  isExporting = false;
+  playBtn.disabled = !paths.length;
+  recordBtn.disabled = !paths.length;
+  recordBtn.textContent = t('downloadBtn');
+  recordBtn.classList.remove('btn-danger');
+  recordBtn.classList.add('btn-primary');
+}
+
+async function exportVideoFast() {
+  const fps = 30;
+  const totalFrames = currentDuration * fps;
+  const frameDurationMs = 1000 / fps;
+
+  const offCanvas = document.createElement('canvas');
+  offCanvas.width = RENDER_W;
+  offCanvas.height = RENDER_H;
+  const offCtx = offCanvas.getContext('2d');
+
+  const muxer = new MiniWebMMuxer(RENDER_W, RENDER_H, currentDuration * 1000);
+  const encoder = new VideoEncoder({
+    output: (chunk) => {
+      const buf = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(buf);
+      muxer.addFrame(buf, Math.round(chunk.timestamp / 1000), chunk.type === 'key');
+    },
+    error: (err) => console.error(err)
+  });
+
+  encoder.configure({
+    codec: 'vp8',
+    width: RENDER_W,
+    height: RENDER_H,
+    bitrate: 2_500_000,
+    framerate: fps
+  });
+
+  for (let i = 0; i <= totalFrames; i++) {
+    if (exportCancelled) {
+      try { await encoder.flush(); encoder.close(); } catch (_) {}
+      resetExportUI();
+      setStatus('statusStopped', {}, 'active');
+      return;
+    }
+
+    const prog = Math.min(1, i / totalFrames);
+    drawFrame(prog, offCtx);
+
+    const frame = new VideoFrame(offCanvas, {
+      timestamp: Math.round(i * frameDurationMs * 1000),
+      duration: Math.round(frameDurationMs * 1000)
+    });
+    encoder.encode(frame, { keyFrame: i % 60 === 0 });
+    frame.close();
+
+    if (i % 10 === 0 || i === totalFrames) {
+      const pct = Math.round(prog * 100);
+      progressFill.style.width = `${pct}%`;
+      timeElapsedEl.textContent = formatTime(prog * currentDuration);
+      setStatus('statusCreatingPct', { p: pct }, 'recording');
+      await new Promise(r => setTimeout(r, 0));
+    }
+  }
+
+  await encoder.flush();
+  encoder.close();
+
+  if (!exportCancelled) {
+    const blob = muxer.finish();
+    finishDownloadedBlob(blob, 'webm');
+  }
+  resetExportUI();
+}
+
+function exportVideoFallback() {
+  if (typeof renderCanvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
+    setStatus('statusUnsupported');
+    resetExportUI();
+    return;
+  }
+
+  const offCanvas = document.createElement('canvas');
+  offCanvas.width = RENDER_W;
+  offCanvas.height = RENDER_H;
+  const offCtx = offCanvas.getContext('2d');
+
+  const stream = offCanvas.captureStream(30);
+  const candidates = [
+    'video/webm;codecs=vp9',
+    'video/webm;codecs=vp8',
+    'video/webm',
+    'video/mp4'
+  ];
+  const mimeType = candidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
+  const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+
+  recordedChunks = [];
+  recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+
+  recorder.ondataavailable = e => {
+    if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+  };
+
+  recorder.onstop = () => {
+    if (!exportCancelled) {
+      const blob = new Blob(recordedChunks, { type: mimeType || 'video/webm' });
+      finishDownloadedBlob(blob, ext);
+    }
+    recorder = null;
+    resetExportUI();
+  };
+
+  recorder.start();
+  const durationMs = currentDuration * 1000;
+  const startTime = performance.now();
+
+  function step(now) {
+    if (exportCancelled) {
+      if (recorder && recorder.state !== 'inactive') recorder.stop();
+      return;
+    }
+    const prog = Math.min(1, (now - startTime) / durationMs);
+    drawFrame(prog, offCtx);
+
+    const pct = Math.round(prog * 100);
+    progressFill.style.width = `${pct}%`;
+    timeElapsedEl.textContent = formatTime(prog * currentDuration);
+    setStatus('statusCreatingPct', { p: pct }, 'recording');
+
+    if (prog < 1) {
+      animFrame = requestAnimationFrame(step);
+    } else {
+      animFrame = null;
+      if (recorder && recorder.state !== 'inactive') {
+        setTimeout(() => recorder.stop(), 150);
+      }
+    }
+  }
+
+  animFrame = requestAnimationFrame(step);
+}
+
+function stopPlayback(cancelExport = false) {
+  if (animFrame) {
+    cancelAnimationFrame(animFrame);
+    animFrame = null;
+  }
+  isPlaying = false;
+  playBtn.textContent = t('playBtn');
+  playBtn.disabled = !paths.length;
+  recordBtn.disabled = !paths.length;
+
+  if (cancelExport) {
+    exportCancelled = true;
+    if (recorder && recorder.state !== 'inactive') {
+      recorder.stop();
+    }
+  }
+}
+
+function startPreview() {
+  if (!paths.length) return;
+  if (animFrame) cancelAnimationFrame(animFrame);
+
+  isPlaying = true;
+  exportBanner.classList.add('hidden');
+  playBtn.textContent = t('stopBtn');
+  recordBtn.disabled = true;
+
+  const durationMs = currentDuration * 1000;
+  const startTime = performance.now();
+
+  function step(now) {
+    const tProg = Math.min(1, (now - startTime) / durationMs);
+    drawFrame(tProg, renderCtx);
+
+    progressFill.style.width = `${(tProg * 100).toFixed(1)}%`;
+    timeElapsedEl.textContent = formatTime(tProg * currentDuration);
+
+    if (tProg < 1) {
+      animFrame = requestAnimationFrame(step);
+    } else {
+      animFrame = null;
+      isPlaying = false;
+      playBtn.textContent = t('playBtn');
+      playBtn.disabled = false;
+      recordBtn.disabled = false;
+      setStatus('statusPreviewDone', {}, 'active');
+    }
+  }
+
+  setStatus('statusPlaying', {}, 'active');
+  animFrame = requestAnimationFrame(step);
+}
+
+playBtn.addEventListener('click', () => {
+  if (isPlaying) {
+    stopPlayback(false);
+    setStatus('statusStopped', {}, 'active');
+    return;
+  }
+  startPreview();
+});
+
+recordBtn.addEventListener('click', async () => {
+  if (isExporting) {
+    stopPlayback(true);
+    resetExportUI();
+    setStatus('statusStopped', {}, 'active');
+    return;
+  }
+
+  if (!paths.length) return;
+  if (isPlaying) stopPlayback(false);
+
+  isExporting = true;
+  exportCancelled = false;
+  exportBanner.classList.add('hidden');
+  playBtn.disabled = true;
+  recordBtn.textContent = t('cancelBtn');
+  recordBtn.classList.remove('btn-primary');
+  recordBtn.classList.add('btn-danger');
+  setStatus('statusCreating', {}, 'recording');
+
+  let useFastEncoder = false;
+  if (typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined') {
+    try {
+      const support = await VideoEncoder.isConfigSupported({
+        codec: 'vp8',
+        width: RENDER_W,
+        height: RENDER_H,
+        bitrate: 2_500_000,
+        framerate: 30
+      });
+      useFastEncoder = Boolean(support && support.supported);
+    } catch (_) {
+      useFastEncoder = false;
+    }
+  }
+
+  if (useFastEncoder) {
+    exportVideoFast().catch(() => exportVideoFallback());
+  } else {
+    exportVideoFallback();
+  }
+});
+
+shareBtn.addEventListener('click', async () => {
+  if (!lastVideoBlob || !navigator.share) return;
+  try {
+    const file = new File([lastVideoBlob], lastVideoName, { type: lastVideoBlob.type });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Kolam Video' });
+    }
+  } catch (err) {
+    // User cancelled share sheet
+  }
+});
+
+dismissExportBtn.addEventListener('click', () => {
+  exportBanner.classList.add('hidden');
+});
+
+/* ---------------- Init ---------------- */
+canvasContainer.style.aspectRatio = '9 / 16';
+renderCanvas.width = 540;
+renderCanvas.height = 960;
+timeTotalEl.textContent = formatTime(currentDuration);
+applyLanguage(currentLang);
+</script>
+</body>
+</html>
