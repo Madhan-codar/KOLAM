@@ -1,0 +1,10 @@
+{
+  "name": "kolam-studio",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Turn any image into an animated kolam drawing video.",
+  "scripts": {
+    "test": "node --test"
+  }
+}

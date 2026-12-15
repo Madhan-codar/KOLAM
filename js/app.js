@@ -1,0 +1,840 @@
+/* Kolam Studio - application shell */
+
+import { translate as t } from './i18n.js';
+import { binarize, tracePaths } from './trace.js';
+import { KolamRenderer } from './render.js';
+import { exportVideo, downloadBlob, canvasToBlob } from './export.js';
+
+const $ = id => document.getElementById(id);
+
+/* ---------------- Elements ---------------- */
+
+const els = {
+  sourceCanvas: $('sourceCanvas'),
+  renderCanvas: $('renderCanvas'),
+  canvasContainer: $('canvasContainer'),
+  previewBox: $('previewBox'),
+  emptyPlaceholder: $('emptyPlaceholder'),
+
+  fileInput: $('fileInput'),
+  cameraInput: $('cameraInput'),
+  processBtn: $('processBtn'),
+  playBtn: $('playBtn'),
+  recordBtn: $('recordBtn'),
+  statusPill: $('statusPill'),
+  invertToggle: $('invertToggle'),
+  threshold: $('threshold'),
+  threshVal: $('threshVal'),
+
+  progressFill: $('progressFill'),
+  timeElapsed: $('timeElapsed'),
+  timeTotal: $('timeTotal'),
+
+  exportBanner: $('exportBanner'),
+  downloadLink: $('downloadLink'),
+  shareBtn: $('shareBtn'),
+  dismissExportBtn: $('dismissExportBtn'),
+
+  themeChips: $('themeChips'),
+  styleSegmented: $('styleSegmented'),
+  durationChips: $('durationChips'),
+  aspectChips: $('aspectChips'),
+  formatSegmented: $('formatSegmented'),
+  presetChips: $('presetChips'),
+  colorSwatches: $('colorSwatches'),
+  customColor: $('customColor'),
+  lineWidth: $('lineWidth'),
+  lineWidthVal: $('lineWidthVal'),
+  pulliToggle: $('pulliToggle'),
+
+  sampleRow: $('sampleRow'),
+  historyList: $('historyList'),
+  historyEmpty: $('historyEmpty'),
+
+  tabInput: $('tabInput'),
+  tabStudio: $('tabStudio')
+};
+
+const srcCtx = els.sourceCanvas.getContext('2d', { willReadFrequently: true });
+
+const ASPECT_PRESETS = {
+  '9:16': [540, 960],
+  '4:5': [720, 900],
+  '1:1': [720, 720],
+  '16:9': [960, 540]
+};
+
+const PRESETS = {
+  classic: { theme: 'brown_rice', style: 'textured', flourColor: '', lineWidth: 5, pulli: true, duration: 60, aspect: '9:16' },
+  notebook: { theme: 'notebook_pen', style: 'smooth', flourColor: '', lineWidth: 3, pulli: false, duration: 45, aspect: '9:16' },
+  neon: { theme: 'empty', style: 'smooth', flourColor: '#00e5ff', lineWidth: 4, pulli: false, duration: 30, aspect: '1:1' },
+  gold: { theme: 'black_rice', style: 'textured', flourColor: '#ffd479', lineWidth: 6, pulli: true, duration: 60, aspect: '9:16' }
+};
+
+/* ---------------- State ---------------- */
+
+const SETTINGS_KEY = 'kolam_settings_v2';
+
+const state = {
+  lang: 'en',
+  theme: 'brown_rice',
+  style: 'textured',
+  duration: 60,
+  aspect: '9:16',
+  flourColor: '',
+  lineWidth: 5,
+  pulli: true,
+  format: 'webm',
+  rawPaths: [],
+  imageW: 0,
+  imageH: 0
+};
+
+let sourceImageData = null;
+let renderer = null;
+let animFrame = null;
+let isPlaying = false;
+let isExporting = false;
+let exportCancelled = false;
+let lastVideoBlob = null;
+let lastVideoName = 'kolam.webm';
+let lastDownloadUrl = null;
+
+const lastStatus = { key: 'statusChoose', vars: {} };
+
+/* ---------------- Settings persistence ---------------- */
+
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) {
+      const legacyLang = localStorage.getItem('kolam_lang');
+      if (legacyLang === 'ta' || legacyLang === 'en') state.lang = legacyLang;
+      return;
+    }
+    const saved = JSON.parse(raw);
+    const allowed = ['lang', 'theme', 'style', 'duration', 'aspect', 'flourColor', 'lineWidth', 'pulli', 'format'];
+    for (const key of allowed) {
+      if (saved[key] !== undefined) state[key] = saved[key];
+    }
+  } catch {
+    /* ignore corrupt storage */
+  }
+  if (!ASPECT_PRESETS[state.aspect]) state.aspect = '9:16';
+  if (!['textured', 'smooth'].includes(state.style)) state.style = 'textured';
+  if (!['webm', 'mp4', 'png'].includes(state.format)) state.format = 'webm';
+}
+
+function saveSettings() {
+  try {
+    localStorage.setItem(
+      SETTINGS_KEY,
+      JSON.stringify({
+        lang: state.lang,
+        theme: state.theme,
+        style: state.style,
+        duration: state.duration,
+        aspect: state.aspect,
+        flourColor: state.flourColor,
+        lineWidth: state.lineWidth,
+        pulli: state.pulli,
+        format: state.format
+      })
+    );
+  } catch {
+    /* storage may be unavailable */
+  }
+}
+
+/* ---------------- Localisation ---------------- */
+
+function setStatus(key, vars = {}, cls = '') {
+  lastStatus.key = key;
+  lastStatus.vars = vars;
+  els.statusPill.textContent = t(state.lang, key, vars);
+  els.statusPill.className = 'status-pill' + (cls ? ' ' + cls : '');
+}
+
+function applyLanguage(lang) {
+  state.lang = lang;
+  document.documentElement.lang = lang;
+  document.querySelectorAll('.lang-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.lang === lang);
+  });
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    el.textContent = t(lang, el.dataset.i18n);
+  });
+  document.querySelectorAll('[data-i18n-aria]').forEach(el => {
+    el.setAttribute('aria-label', t(lang, el.dataset.i18nAria));
+  });
+  els.playBtn.textContent = t(lang, isPlaying ? 'stopBtn' : 'playBtn');
+  updateRecordLabel();
+  els.statusPill.textContent = t(lang, lastStatus.key, lastStatus.vars);
+  saveSettings();
+}
+
+function updateRecordLabel() {
+  if (isExporting) {
+    els.recordBtn.textContent = t(state.lang, 'cancelBtn');
+    return;
+  }
+  els.recordBtn.textContent = t(state.lang, state.format === 'png' ? 'downloadPngBtn' : 'downloadBtn');
+}
+
+/* ---------------- Helpers ---------------- */
+
+function formatTime(secs) {
+  const s = Math.max(0, Math.floor(secs));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function formatBytes(bytes) {
+  if (!bytes) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+  return `${(bytes / 1024 ** i).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+}
+
+function formatDate(ts) {
+  try {
+    return new Date(ts).toLocaleDateString(state.lang === 'ta' ? 'ta-IN' : 'en-GB', {
+      day: 'numeric',
+      month: 'short'
+    });
+  } catch {
+    return new Date(ts).toISOString().slice(0, 10);
+  }
+}
+
+function setActiveChip(container, value) {
+  if (!container) return;
+  container.querySelectorAll('.chip, .seg-btn').forEach(el => {
+    el.classList.toggle('active', el.dataset.value === String(value));
+  });
+}
+
+function switchTab(targetId) {
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === targetId));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.target === targetId));
+}
+
+function svgToDataUrl(svg) {
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+/* ---------------- Renderer ---------------- */
+
+function createRenderer() {
+  renderer = new KolamRenderer(els.renderCanvas);
+  const [w, h] = ASPECT_PRESETS[state.aspect];
+  renderer.resize(w, h);
+  renderer.setTheme(state.theme);
+  renderer.setStyle(state.style);
+  renderer.setOptions({ flourColor: state.flourColor, lineWidth: state.lineWidth, pulliDots: state.pulli });
+  els.canvasContainer.style.aspectRatio = `${w} / ${h}`;
+  renderer.onChalkLoad = () => {
+    if (state.rawPaths.length || renderer.lastProgress >= 0) {
+      renderer.drawFrame(renderer.lastProgress >= 0 ? renderer.lastProgress : 1);
+    }
+  };
+}
+
+function applyAspect() {
+  const [w, h] = ASPECT_PRESETS[state.aspect] || ASPECT_PRESETS['9:16'];
+  renderer.resize(w, h);
+  els.canvasContainer.style.aspectRatio = `${w} / ${h}`;
+  if (state.rawPaths.length) renderer.setSource(state.rawPaths, state.imageW, state.imageH);
+}
+
+function refreshAll() {
+  renderer.setTheme(state.theme);
+  renderer.setStyle(state.style);
+  renderer.setOptions({ flourColor: state.flourColor, lineWidth: state.lineWidth, pulliDots: state.pulli });
+  applyAspect();
+  els.timeTotal.textContent = formatTime(state.duration);
+  syncControls();
+  if (state.rawPaths.length) renderer.drawFrame(1);
+  saveSettings();
+}
+
+function syncControls() {
+  setActiveChip(els.themeChips, state.theme);
+  setActiveChip(els.styleSegmented, state.style);
+  setActiveChip(els.aspectChips, state.aspect);
+  setActiveChip(els.durationChips, state.duration);
+  setActiveChip(els.formatSegmented, state.format);
+
+  const matchingPreset = Object.entries(PRESETS).find(([, preset]) =>
+    preset.theme === state.theme &&
+    preset.style === state.style &&
+    preset.flourColor === state.flourColor &&
+    preset.lineWidth === state.lineWidth &&
+    preset.pulli === state.pulli
+  );
+  setActiveChip(els.presetChips, matchingPreset ? matchingPreset[0] : '');
+
+  els.colorSwatches.querySelectorAll('.swatch').forEach(swatch => {
+    swatch.classList.toggle('active', swatch.dataset.color === state.flourColor);
+  });
+  if (/^#[0-9a-f]{6}$/i.test(state.flourColor)) els.customColor.value = state.flourColor;
+  els.lineWidth.value = state.lineWidth;
+  els.lineWidthVal.textContent = state.lineWidth;
+  els.pulliToggle.checked = state.pulli;
+}
+
+/* ---------------- Image loading ---------------- */
+
+function loadImageUrl(url, revoke = false) {
+  const img = new Image();
+  img.onload = () => {
+    if (revoke) URL.revokeObjectURL(url);
+    const maxSide = 480;
+    const scale = Math.min(maxSide / img.width, maxSide / img.height, 1);
+    const w = Math.max(1, Math.round(img.width * scale));
+    const h = Math.max(1, Math.round(img.height * scale));
+
+    els.sourceCanvas.width = w;
+    els.sourceCanvas.height = h;
+    srcCtx.fillStyle = '#ffffff';
+    srcCtx.fillRect(0, 0, w, h);
+    srcCtx.drawImage(img, 0, 0, w, h);
+
+    sourceImageData = srcCtx.getImageData(0, 0, w, h);
+    els.previewBox.classList.add('has-image');
+    els.emptyPlaceholder.classList.add('hidden');
+    els.processBtn.disabled = false;
+    els.playBtn.disabled = true;
+    els.recordBtn.disabled = true;
+    state.rawPaths = [];
+    state.imageW = 0;
+    state.imageH = 0;
+    renderer.setSource([], 0, 0);
+    els.exportBanner.classList.add('hidden');
+    setStatus('statusLoaded', { w, h }, 'active');
+  };
+  img.onerror = () => {
+    if (revoke) URL.revokeObjectURL(url);
+    setStatus('statusImageError');
+  };
+  img.src = url;
+}
+
+function handleFile(file) {
+  if (!file) return;
+  loadImageUrl(URL.createObjectURL(file), true);
+}
+
+/* ---------------- Samples ---------------- */
+
+const SAMPLE_LOTUS = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+<rect width="400" height="400" fill="#ffffff"/>
+<g fill="none" stroke="#111111" stroke-width="6" stroke-linecap="round">
+<path d="M200 45 C 265 115, 265 190, 200 250 C 135 190, 135 115, 200 45 Z"/>
+<path d="M200 45 C 265 115, 265 190, 200 250 C 135 190, 135 115, 200 45 Z" transform="rotate(90 200 200)"/>
+<path d="M200 45 C 265 115, 265 190, 200 250 C 135 190, 135 115, 200 45 Z" transform="rotate(180 200 200)"/>
+<path d="M200 45 C 265 115, 265 190, 200 250 C 135 190, 135 115, 200 45 Z" transform="rotate(270 200 200)"/>
+<circle cx="200" cy="200" r="24"/>
+<circle cx="200" cy="200" r="10"/>
+</g></svg>`;
+
+const SAMPLE_DIAMOND = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+<rect width="400" height="400" fill="#ffffff"/>
+<g fill="none" stroke="#111111" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M200 35 C 300 135, 300 265, 200 365 C 100 265, 100 135, 200 35 Z"/>
+<path d="M200 85 C 270 155, 270 245, 200 315 C 130 245, 130 155, 200 85 Z"/>
+<path d="M200 135 C 240 175, 240 225, 200 265 C 160 225, 160 175, 200 135 Z"/>
+<path d="M35 200 C 135 100, 265 100, 365 200 C 265 300, 135 300, 35 200 Z"/>
+</g></svg>`;
+
+const SAMPLES = [
+  { key: 'lotus', labelKey: 'sampleLotus', svg: SAMPLE_LOTUS },
+  { key: 'diamond', labelKey: 'sampleDiamond', svg: SAMPLE_DIAMOND }
+];
+
+function renderSamples() {
+  els.sampleRow.textContent = '';
+  for (const sample of SAMPLES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'sample-btn';
+    const img = document.createElement('img');
+    img.alt = '';
+    img.src = svgToDataUrl(sample.svg);
+    const label = document.createElement('span');
+    label.dataset.i18n = sample.labelKey;
+    label.textContent = t(state.lang, sample.labelKey);
+    btn.append(img, label);
+    btn.addEventListener('click', () => loadImageUrl(svgToDataUrl(sample.svg)));
+    els.sampleRow.append(btn);
+  }
+}
+
+/* ---------------- Tracing ---------------- */
+
+els.processBtn.addEventListener('click', () => {
+  if (!sourceImageData) return;
+  setStatus('statusTracing', {}, 'active');
+  els.processBtn.disabled = true;
+
+  setTimeout(() => {
+    const { binary, width, height } = binarize(
+      sourceImageData,
+      parseInt(els.threshold.value, 10),
+      els.invertToggle.checked
+    );
+    const paths = tracePaths(binary, width, height, {
+      minLength: 8,
+      epsilon: 1.2,
+      smoothing: 1
+    });
+
+    els.processBtn.disabled = false;
+
+    if (!paths.length) {
+      setStatus('statusNoPaths');
+      return;
+    }
+
+    state.rawPaths = paths;
+    state.imageW = width;
+    state.imageH = height;
+    renderer.setSource(paths, width, height);
+    renderer.drawFrame(1);
+
+    setStatus('statusPathsReady', { n: paths.length }, 'active');
+    els.playBtn.disabled = false;
+    els.recordBtn.disabled = false;
+    els.progressFill.style.width = '100%';
+    els.timeElapsed.textContent = formatTime(state.duration);
+    els.timeTotal.textContent = formatTime(state.duration);
+    switchTab('studioView');
+  }, 30);
+});
+
+/* ---------------- Playback ---------------- */
+
+function stopPlayback(cancelExport = false) {
+  if (animFrame) {
+    cancelAnimationFrame(animFrame);
+    animFrame = null;
+  }
+  isPlaying = false;
+  els.playBtn.textContent = t(state.lang, 'playBtn');
+  els.playBtn.disabled = !state.rawPaths.length;
+  els.recordBtn.disabled = !state.rawPaths.length;
+
+  if (cancelExport) {
+    exportCancelled = true;
+    setStatus('statusStopped', {}, 'active');
+  }
+}
+
+function startPreview() {
+  if (!state.rawPaths.length) return;
+  if (animFrame) cancelAnimationFrame(animFrame);
+
+  isPlaying = true;
+  els.exportBanner.classList.add('hidden');
+  els.playBtn.textContent = t(state.lang, 'stopBtn');
+  els.recordBtn.disabled = true;
+  renderer.resetArt();
+
+  const durationMs = state.duration * 1000;
+  const startTime = performance.now();
+
+  function step(now) {
+    const progress = Math.min(1, (now - startTime) / durationMs);
+    renderer.drawFrame(progress);
+    els.progressFill.style.width = `${(progress * 100).toFixed(1)}%`;
+    els.timeElapsed.textContent = formatTime(progress * state.duration);
+
+    if (progress < 1) {
+      animFrame = requestAnimationFrame(step);
+    } else {
+      animFrame = null;
+      isPlaying = false;
+      els.playBtn.textContent = t(state.lang, 'playBtn');
+      els.playBtn.disabled = false;
+      els.recordBtn.disabled = false;
+      setStatus('statusPreviewDone', {}, 'active');
+    }
+  }
+
+  setStatus('statusPlaying', {}, 'active');
+  animFrame = requestAnimationFrame(step);
+}
+
+els.playBtn.addEventListener('click', () => {
+  if (isPlaying) {
+    stopPlayback(false);
+    setStatus('statusStopped', {}, 'active');
+    return;
+  }
+  startPreview();
+});
+
+/* ---------------- Export ---------------- */
+
+async function exportSnapshot() {
+  const offscreen = document.createElement('canvas');
+  offscreen.width = renderer.W;
+  offscreen.height = renderer.H;
+  const ctx = offscreen.getContext('2d');
+  renderer.resetArt();
+  renderer.drawFrame(1, ctx);
+  return canvasToBlob(offscreen);
+}
+
+function showExportBanner(blob, name) {
+  lastVideoBlob = blob;
+  lastVideoName = name;
+  if (lastDownloadUrl) URL.revokeObjectURL(lastDownloadUrl);
+  lastDownloadUrl = URL.createObjectURL(blob);
+  els.downloadLink.href = lastDownloadUrl;
+  els.downloadLink.download = name;
+  els.shareBtn.style.display = navigator.canShare && navigator.share ? 'inline-flex' : 'none';
+  els.exportBanner.classList.remove('hidden');
+}
+
+els.recordBtn.addEventListener('click', async () => {
+  if (isExporting) {
+    exportCancelled = true;
+    setStatus('statusStopped', {}, 'active');
+    return;
+  }
+  if (!state.rawPaths.length) return;
+  if (isPlaying) stopPlayback(false);
+
+  isExporting = true;
+  exportCancelled = false;
+  els.exportBanner.classList.add('hidden');
+  els.playBtn.disabled = true;
+  els.recordBtn.classList.remove('btn-primary');
+  els.recordBtn.classList.add('btn-danger');
+  updateRecordLabel();
+  setStatus('statusCreating', {}, 'recording');
+
+  try {
+    if (state.format === 'png') {
+      const blob = await exportSnapshot();
+      const name = `kolam-${state.duration}s.png`;
+      downloadBlob(blob, name);
+      showExportBanner(blob, name);
+      await addToHistory(name, blob);
+      setStatus('statusPng', {}, 'active');
+    } else {
+      const result = await exportVideo({
+        renderer,
+        duration: state.duration,
+        fps: 30,
+        format: state.format,
+        onProgress: progress => {
+          const pct = Math.round(progress * 100);
+          els.progressFill.style.width = `${pct}%`;
+          els.timeElapsed.textContent = formatTime(progress * state.duration);
+          setStatus('statusCreatingPct', { p: pct }, 'recording');
+        },
+        isCancelled: () => exportCancelled
+      });
+
+      if (!result) {
+        setStatus('statusStopped', {}, 'active');
+      } else {
+        const name = `kolam-${state.duration}s.${result.extension}`;
+        downloadBlob(result.blob, name);
+        showExportBanner(result.blob, name);
+        await addToHistory(name, result.blob);
+        if (result.requestedFormat === 'mp4' && result.extension !== 'mp4') {
+          setStatus('unsupportedMp4', {}, 'active');
+        } else {
+          setStatus('statusDownloaded', {}, 'active');
+        }
+      }
+    }
+  } catch (err) {
+    console.error(err);
+    setStatus('statusExportFailed', {}, '');
+  } finally {
+    isExporting = false;
+    els.playBtn.disabled = !state.rawPaths.length;
+    els.recordBtn.classList.add('btn-primary');
+    els.recordBtn.classList.remove('btn-danger');
+    updateRecordLabel();
+    if (exportCancelled) els.progressFill.style.width = '0%';
+  }
+});
+
+els.shareBtn.addEventListener('click', async () => {
+  if (!lastVideoBlob || !navigator.share) return;
+  try {
+    const file = new File([lastVideoBlob], lastVideoName, { type: lastVideoBlob.type });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Kolam' });
+    }
+  } catch {
+    /* user cancelled */
+  }
+});
+
+els.dismissExportBtn.addEventListener('click', () => els.exportBanner.classList.add('hidden'));
+
+/* ---------------- Export history (IndexedDB) ---------------- */
+
+const DB_NAME = 'kolam-studio';
+const DB_STORE = 'exports';
+const HISTORY_LIMIT = 8;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore(DB_STORE, { keyPath: 'id' });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function withStore(mode, action) {
+  const db = await openDB();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, mode);
+      const store = tx.objectStore(DB_STORE);
+      let result;
+      try {
+        result = action(store);
+      } catch (err) {
+        reject(err);
+        return;
+      }
+      tx.oncomplete = () => resolve(result);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+function requestResult(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function addToHistory(name, blob) {
+  const record = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    name,
+    type: blob.type,
+    size: blob.size,
+    createdAt: Date.now(),
+    blob
+  };
+  try {
+    await withStore('readwrite', store => store.put(record));
+    const all = await listHistory();
+    const extra = all.slice(HISTORY_LIMIT);
+    for (const old of extra) {
+      await withStore('readwrite', store => store.delete(old.id));
+    }
+    await refreshHistory();
+  } catch (err) {
+    console.warn('Could not save export history', err);
+  }
+}
+
+async function listHistory() {
+  try {
+    const db = await openDB();
+    try {
+      const request = db.transaction(DB_STORE, 'readonly').objectStore(DB_STORE).getAll();
+      const records = await requestResult(request);
+      return records.sort((a, b) => b.createdAt - a.createdAt);
+    } finally {
+      db.close();
+    }
+  } catch {
+    return [];
+  }
+}
+
+async function deleteHistory(id) {
+  try {
+    await withStore('readwrite', store => store.delete(id));
+    await refreshHistory();
+  } catch {
+    /* ignore */
+  }
+}
+
+async function refreshHistory() {
+  const records = await listHistory();
+  els.historyList.textContent = '';
+  els.historyEmpty.classList.toggle('hidden', records.length > 0);
+
+  for (const record of records) {
+    const item = document.createElement('div');
+    item.className = 'history-item';
+
+    const info = document.createElement('div');
+    info.className = 'history-info';
+    const title = document.createElement('strong');
+    title.textContent = record.name;
+    const meta = document.createElement('small');
+    meta.textContent = `${formatDate(record.createdAt)} · ${formatBytes(record.size)}`;
+    info.append(title, meta);
+
+    const actions = document.createElement('div');
+    actions.className = 'history-actions';
+
+    const download = document.createElement('button');
+    download.type = 'button';
+    download.className = 'chip';
+    download.textContent = t(state.lang, 'downloadLabel');
+    download.addEventListener('click', () => {
+      const url = URL.createObjectURL(record.blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = record.name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    });
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'chip chip-danger';
+    remove.textContent = t(state.lang, 'deleteLabel');
+    remove.addEventListener('click', () => deleteHistory(record.id));
+
+    actions.append(download, remove);
+    item.append(info, actions);
+    els.historyList.append(item);
+  }
+}
+
+/* ---------------- Settings interaction ---------------- */
+
+els.threshold.addEventListener('input', () => {
+  els.threshVal.textContent = els.threshold.value;
+});
+
+els.themeChips.addEventListener('click', event => {
+  const chip = event.target.closest('.chip');
+  if (!chip) return;
+  state.theme = chip.dataset.value;
+  refreshAll();
+});
+
+els.styleSegmented.addEventListener('click', event => {
+  const btn = event.target.closest('.seg-btn');
+  if (!btn) return;
+  state.style = btn.dataset.value;
+  refreshAll();
+});
+
+els.aspectChips.addEventListener('click', event => {
+  const chip = event.target.closest('.chip');
+  if (!chip) return;
+  state.aspect = chip.dataset.value;
+  refreshAll();
+});
+
+els.durationChips.addEventListener('click', event => {
+  const chip = event.target.closest('.chip');
+  if (!chip) return;
+  state.duration = parseInt(chip.dataset.value, 10);
+  els.timeTotal.textContent = formatTime(state.duration);
+  syncControls();
+  saveSettings();
+});
+
+els.formatSegmented.addEventListener('click', event => {
+  const btn = event.target.closest('.seg-btn');
+  if (!btn) return;
+  state.format = btn.dataset.value;
+  updateRecordLabel();
+  syncControls();
+  saveSettings();
+});
+
+els.presetChips.addEventListener('click', event => {
+  const chip = event.target.closest('.chip');
+  if (!chip) return;
+  const preset = PRESETS[chip.dataset.value];
+  if (!preset) return;
+  Object.assign(state, preset);
+  refreshAll();
+});
+
+els.colorSwatches.addEventListener('click', event => {
+  const swatch = event.target.closest('.swatch');
+  if (!swatch || swatch.classList.contains('swatch-custom')) return;
+  state.flourColor = swatch.dataset.color || '';
+  refreshAll();
+});
+
+els.customColor.addEventListener('input', () => {
+  state.flourColor = els.customColor.value;
+  refreshAll();
+});
+
+els.lineWidth.addEventListener('input', () => {
+  state.lineWidth = parseInt(els.lineWidth.value, 10);
+  els.lineWidthVal.textContent = state.lineWidth;
+  renderer.setOptions({ lineWidth: state.lineWidth });
+  if (state.rawPaths.length) renderer.drawFrame(renderer.lastProgress >= 0 ? renderer.lastProgress : 1);
+});
+
+els.lineWidth.addEventListener('change', saveSettings);
+
+els.pulliToggle.addEventListener('change', () => {
+  state.pulli = els.pulliToggle.checked;
+  renderer.setOptions({ pulliDots: state.pulli });
+  if (state.rawPaths.length) renderer.drawFrame(renderer.lastProgress >= 0 ? renderer.lastProgress : 1);
+  saveSettings();
+});
+
+/* ---------------- Static controls ---------------- */
+
+document.querySelectorAll('.lang-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    applyLanguage(btn.dataset.lang);
+    refreshHistory();
+  });
+});
+
+els.tabInput.addEventListener('click', () => switchTab('inputView'));
+els.tabStudio.addEventListener('click', () => switchTab('studioView'));
+
+els.fileInput.addEventListener('change', event => handleFile(event.target.files[0]));
+els.cameraInput.addEventListener('change', event => handleFile(event.target.files[0]));
+
+/* ---------------- Service worker ---------------- */
+
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+/* ---------------- Init ---------------- */
+
+function init() {
+  loadSettings();
+  createRenderer();
+  applyLanguage(state.lang);
+  renderSamples();
+  syncControls();
+  els.timeTotal.textContent = formatTime(state.duration);
+  setStatus('statusChoose');
+  updateRecordLabel();
+  refreshHistory();
+  registerServiceWorker();
+}
+
+init();
