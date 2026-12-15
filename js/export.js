@@ -573,6 +573,47 @@ export function downloadBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
+/** True when the page runs inside the Kolam Android wrapper. */
+export function hasAndroidBridge() {
+  return typeof window !== 'undefined'
+    && window.AndroidBridge
+    && typeof window.AndroidBridge.startFile === 'function';
+}
+
+function bytesToBase64(bytes) {
+  let binary = '';
+  const step = 0x8000;
+  for (let i = 0; i < bytes.length; i += step) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+  }
+  return btoa(binary);
+}
+
+/**
+ * Save a blob: streams it to the Android app when running in the WebView
+ * wrapper, otherwise triggers a normal browser download.
+ */
+export async function saveBlob(blob, filename) {
+  if (hasAndroidBridge()) {
+    const chunkSize = 512 * 1024;
+    const bridge = window.AndroidBridge;
+    bridge.startFile(filename, blob.type || 'application/octet-stream');
+    try {
+      for (let offset = 0; offset < blob.size; offset += chunkSize) {
+        const slice = blob.slice(offset, Math.min(blob.size, offset + chunkSize));
+        const bytes = new Uint8Array(await slice.arrayBuffer());
+        bridge.appendChunk(bytesToBase64(bytes));
+      }
+      bridge.finishFile();
+    } catch (err) {
+      if (typeof bridge.abortFile === 'function') bridge.abortFile();
+      throw err;
+    }
+    return;
+  }
+  downloadBlob(blob, filename);
+}
+
 export function canvasToBlob(canvas, type = 'image/png') {
   return new Promise((resolve, reject) => {
     canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('Canvas encoding failed'))), type);

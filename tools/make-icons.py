@@ -94,6 +94,19 @@ def write_png(path, size, rgb):
 
 
 def main():
+    import sys
+
+    args = sys.argv[1:]
+    if args and args[0] == '--android':
+        target = args[1] if len(args) > 1 else os.path.join(HERE, '..', 'android', 'app', 'src', 'main', 'res')
+        densities = {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}
+        for density, size in densities.items():
+            folder = os.path.join(target, f'mipmap-{density}')
+            os.makedirs(folder, exist_ok=True)
+            write_png(os.path.join(folder, 'ic_launcher.png'), size, draw_icon(size))
+        print('wrote Android launcher icons to', target)
+        return
+
     os.makedirs(ICON_DIR, exist_ok=True)
     targets = [
         ('icon-192.png', 192),

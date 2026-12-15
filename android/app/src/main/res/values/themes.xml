@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.KolamStudio" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/kolam_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="colorPrimary">@color/kolam_accent</item>
+        <item name="colorAccent">@color/kolam_accent</item>
+        <item name="colorPrimaryDark">@color/kolam_background</item>
+        <item name="android:colorBackground">@color/kolam_background</item>
+    </style>
+</resources>

@@ -51,9 +51,52 @@ js/i18n.js          English / Tamil strings
 manifest.json       PWA manifest
 sw.js               service worker (offline cache)
 icons/              app icons
-tools/make-icons.py regenerates the PNG icons
+android/            Android wrapper app (WebView + GitHub auto-update)
+tools/make-icons.py regenerates the PNG icons (web and Android)
 tests/              unit tests for tracing and the muxers
 ```
+
+## Android app
+
+`android/` is a native Android wrapper for the same web app. It loads the UI in a
+WebView (served through `WebViewAssetLoader`), handles the gallery/camera pickers and
+streams exported videos to the Downloads folder through a JavaScript bridge.
+
+The web assets are copied into the APK at build time from the repository root, so
+there is only one copy of the HTML/CSS/JS.
+
+Open the `android/` folder in Android Studio and press Run, or build from the command
+line:
+
+```bash
+cd android
+./gradlew :app:assembleDebug
+```
+
+The APK ends up in `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+### Auto-update from GitHub
+
+While the app is open it checks (on launch, every 15 minutes and when resumed)
+`https://api.github.com/repos/Madhan-codar/KOLAM/releases/latest`:
+
+1. If the latest release tag (`v2.0.1` → `2.0.1`) is newer than the installed
+   `versionName`, a dialog pops up automatically.
+2. Tapping **Update** downloads the release APK with a live progress bar.
+3. When the download finishes, the Android installer opens. On Android 8+ the first
+   update asks you to allow "Install unknown apps" for Kolam Studio.
+
+To publish an update:
+
+1. Bump `kolam.versionName` in `android/gradle.properties` (the `versionCode` is
+   derived automatically).
+2. Build the APK.
+3. Create a GitHub release with the matching tag, e.g. `v2.0.1`, and attach the APK
+   as an asset (any file ending in `.apk`).
+
+Keep using the same signing key for every build - Android refuses to update an app
+signed with a different key. (Debug builds use your machine's debug keystore, so
+build the update APKs on the same machine, or configure a release keystore.)
 
 ## How it works
 

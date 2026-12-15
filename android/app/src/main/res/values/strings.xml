@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kolam Studio</string>
+
+    <string name="pick_image">Pick an image</string>
+    <string name="download_unsupported">This download is not supported here</string>
+    <string name="saved_download">Saved %1$s to Downloads</string>
+
+    <string name="update_available_title">Update available (v%1$s)</string>
+    <string name="update_default_notes">A new version of Kolam Studio is ready to install.</string>
+    <string name="update_now">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_downloading_title">Downloading v%1$s…</string>
+    <string name="update_starting">Starting…</string>
+    <string name="update_download_failed">Update download failed. Try again later.</string>
+    <string name="update_allow_install">Allow Kolam Studio to install apps to finish the update.</string>
+    <string name="update_install_failed">Could not open the installer.</string>
+    <string name="update_none">You are up to date.</string>
+    <string name="update_check_failed">Could not check for updates.</string>
+</resources>

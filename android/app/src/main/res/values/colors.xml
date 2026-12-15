@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="kolam_background">#0D0F14</color>
+    <color name="kolam_surface">#161922</color>
+    <color name="kolam_accent">#00E5FF</color>
+    <color name="ic_launcher_background">#0D0F14</color>
+</resources>

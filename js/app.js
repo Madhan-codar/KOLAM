@@ -3,7 +3,7 @@
 import { translate as t } from './i18n.js';
 import { binarize, tracePaths } from './trace.js';
 import { KolamRenderer } from './render.js';
-import { exportVideo, downloadBlob, canvasToBlob } from './export.js';
+import { exportVideo, saveBlob, hasAndroidBridge, canvasToBlob } from './export.js';
 
 const $ = id => document.getElementById(id);
 
@@ -518,7 +518,7 @@ els.recordBtn.addEventListener('click', async () => {
     if (state.format === 'png') {
       const blob = await exportSnapshot();
       const name = `kolam-${state.duration}s.png`;
-      downloadBlob(blob, name);
+      await saveBlob(blob, name);
       showExportBanner(blob, name);
       await addToHistory(name, blob);
       setStatus('statusPng', {}, 'active');
@@ -541,7 +541,7 @@ els.recordBtn.addEventListener('click', async () => {
         setStatus('statusStopped', {}, 'active');
       } else {
         const name = `kolam-${state.duration}s.${result.extension}`;
-        downloadBlob(result.blob, name);
+        await saveBlob(result.blob, name);
         showExportBanner(result.blob, name);
         await addToHistory(name, result.blob);
         if (result.requestedFormat === 'mp4' && result.extension !== 'mp4') {
@@ -577,6 +577,13 @@ els.shareBtn.addEventListener('click', async () => {
 });
 
 els.dismissExportBtn.addEventListener('click', () => els.exportBanner.classList.add('hidden'));
+
+// In the Android wrapper, blob downloads are streamed through the native bridge.
+els.downloadLink.addEventListener('click', event => {
+  if (!hasAndroidBridge() || !lastVideoBlob) return;
+  event.preventDefault();
+  saveBlob(lastVideoBlob, lastVideoName).catch(err => console.warn('Download failed', err));
+});
 
 /* ---------------- Export history (IndexedDB) ---------------- */
 
@@ -695,12 +702,7 @@ async function refreshHistory() {
     download.className = 'chip';
     download.textContent = t(state.lang, 'downloadLabel');
     download.addEventListener('click', () => {
-      const url = URL.createObjectURL(record.blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = record.name;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      saveBlob(record.blob, record.name).catch(err => console.warn('Download failed', err));
     });
 
     const remove = document.createElement('button');
@@ -816,6 +818,8 @@ els.cameraInput.addEventListener('change', event => handleFile(event.target.file
 
 function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
+  // The Android wrapper ships its assets inside the APK - no service worker needed.
+  if (hasAndroidBridge()) return;
   if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
