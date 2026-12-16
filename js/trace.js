@@ -1,7 +1,11 @@
-/* Kolam Studio - image binarisation and contour tracing */
+/* Kolam Studio - image binarisation and stroke tracing */
 
 const DX = [0, 1, 1, 1, 0, -1, -1, -1]; // N, NE, E, SE, S, SW, W, NW (clockwise)
 const DY = [-1, -1, 0, 1, 1, 1, 0, -1];
+
+// Components at most this many pixels thick are drawn as a single
+// centreline stroke; thicker ones keep their boundary outline.
+const THIN_THICKNESS = 12;
 
 /** Convert ImageData to a 0/1 line mask. Transparent pixels are treated as white. */
 export function binarize(imageData, threshold = 128, invert = false) {
@@ -21,14 +25,75 @@ function dirIndex(dx, dy) {
   return 0;
 }
 
-/**
- * Moore-neighbour boundary trace of the connected region containing (sx, sy).
- * Boundary pixels are marked in `visited` (when provided).
- *
- * Termination: the walk is deterministic given (pixel, backtrack direction),
- * so a repeated state means the contour has closed. This also handles
- * diagonal self-touching corners where the walk would otherwise loop forever.
- */
+/* ============================================================
+   Connected components (8-connectivity) with area / perimeter
+   ============================================================ */
+
+function analyzeComponents(binary, width, height) {
+  const labels = new Int32Array(width * height).fill(-1);
+  const stats = [];
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const start = y * width + x;
+      if (binary[start] !== 1 || labels[start] !== -1) continue;
+
+      const label = stats.length;
+      const stack = [start];
+      labels[start] = label;
+      let area = 0;
+      let perimeter = 0;
+      let minX = x, maxX = x, minY = y, maxY = y;
+
+      while (stack.length) {
+        const p = stack.pop();
+        const px = p % width;
+        const py = (p - px) / width;
+        area++;
+        if (px < minX) minX = px;
+        if (px > maxX) maxX = px;
+        if (py < minY) minY = py;
+        if (py > maxY) maxY = py;
+
+        for (let d = 0; d < 8; d += 2) {
+          const nx = px + DX[d];
+          const ny = py + DY[d];
+          if (nx < 0 || ny < 0 || nx >= width || ny >= height) {
+            perimeter++;
+            continue;
+          }
+          const np = ny * width + nx;
+          if (binary[np] === 0) perimeter++;
+          else if (labels[np] === -1) {
+            labels[np] = label;
+            stack.push(np);
+          }
+        }
+        for (let d = 1; d < 8; d += 2) {
+          const nx = px + DX[d];
+          const ny = py + DY[d];
+          if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+          const np = ny * width + nx;
+          if (binary[np] === 1 && labels[np] === -1) {
+            labels[np] = label;
+            stack.push(np);
+          }
+        }
+      }
+      stats.push({
+        area,
+        perimeter: Math.max(1, perimeter),
+        maxDim: Math.max(maxX - minX + 1, maxY - minY + 1)
+      });
+    }
+  }
+  return { labels, stats };
+}
+
+/* ============================================================
+   Moore-neighbour boundary outlines
+   ============================================================ */
+
 function traceBoundary(mask, width, height, sx, sy, visited) {
   const get = (x, y) => {
     if (x < 0 || y < 0 || x >= width || y >= height) return 0;
@@ -72,8 +137,6 @@ function traceBoundary(mask, width, height, sx, sy, visited) {
     }
     if (nextDir === -1) break; // isolated pixel
 
-    // The backtrack is the last background pixel examined clockwise
-    // before the next boundary pixel was found.
     const bgDir = (nextDir + 7) % 8;
     bx = cx + DX[bgDir];
     by = cy + DY[bgDir];
@@ -86,6 +149,176 @@ function traceBoundary(mask, width, height, sx, sy, visited) {
   }
   return pts;
 }
+
+function traceOutlines(mask, width, height) {
+  const visited = new Uint8Array(width * height);
+  const contours = [];
+
+  const hasBackgroundNeighbour = (x, y) => {
+    for (let d = 0; d < 8; d++) {
+      const nx = x + DX[d];
+      const ny = y + DY[d];
+      if (nx < 0 || ny < 0 || nx >= width || ny >= height) return true;
+      if (mask[ny * width + nx] === 0) return true;
+    }
+    return false;
+  };
+
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const p = y * width + x;
+      if (mask[p] !== 1 || visited[p] || !hasBackgroundNeighbour(x, y)) continue;
+
+      const pts = traceBoundary(mask, width, height, x, y, visited);
+      if (!pts) continue;
+
+      // The Moore walk can cut staircase corners, leaving boundary pixels
+      // unvisited that would restart the same contour. Mark the neighbourhood.
+      for (const pt of pts) {
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = pt.x + dx;
+            const ny = pt.y + dy;
+            if (nx >= 0 && ny >= 0 && nx < width && ny < height && mask[ny * width + nx]) {
+              visited[ny * width + nx] = 1;
+            }
+          }
+        }
+      }
+      contours.push(pts);
+    }
+  }
+  return contours;
+}
+
+/* ============================================================
+   Thin line art: collapse opposite outlines into one centreline
+   ============================================================ */
+
+/**
+ * Trace the outlines of a thin mask, then for every outline point march
+ * inward along its normal and keep the midpoint of the crossing. Each line
+ * becomes a single stroke that is drawn once.
+ */
+function traceCenterlines(mask, width, height, maxThickness) {
+  const contours = traceOutlines(mask, width, height);
+  if (!contours.length) return [];
+
+  const isForeground = (x, y) =>
+    x >= 0 && y >= 0 && x < width && y < height && mask[Math.round(y) * width + Math.round(x)] === 1;
+
+  const maxMarch = Math.min(THIN_THICKNESS, Math.ceil(maxThickness)) + 4;
+  const paths = [];
+
+  for (const contour of contours) {
+    const n = contour.length;
+    let run = [];
+
+    const flush = () => {
+      if (run.length > 1) {
+        // Split whenever the stroke comes back near an earlier part of
+        // itself: the return leg of an open stroke stops there, and a
+        // crossing line continues as a new stroke.
+        const cell = 4;
+        const grid = new Map();
+        const key = (cx, cy) => `${cx},${cy}`;
+        let current = [];
+
+        for (let i = 0; i < run.length; i++) {
+          const p = run[i];
+          const cx = (p.x / cell) | 0;
+          const cy = (p.y / cell) | 0;
+          let near = false;
+          for (let oy = -1; oy <= 1 && !near; oy++) {
+            for (let ox = -1; ox <= 1 && !near; ox++) {
+              const bucket = grid.get(key(cx + ox, cy + oy));
+              if (!bucket) continue;
+              for (const q of bucket) {
+                if (i - q.i > 12 && Math.hypot(q.x - p.x, q.y - p.y) < 4) {
+                  near = true;
+                  break;
+                }
+              }
+            }
+          }
+          if (near) {
+            if (current.length > 2) paths.push(current);
+            current = [];
+            continue;
+          }
+          current.push({ x: p.x, y: p.y });
+          const k = key(cx, cy);
+          let bucket = grid.get(k);
+          if (!bucket) {
+            bucket = [];
+            grid.set(k, bucket);
+          }
+          bucket.push({ x: p.x, y: p.y, i });
+        }
+        if (current.length > 2) paths.push(current);
+      }
+      run = [];
+    };
+
+    for (let i = 0; i < n; i++) {
+      const p = contour[i];
+      const prev = contour[(i - 4 + n) % n];
+      const next = contour[(i + 4) % n];
+
+      let tx = next.x - prev.x;
+      let ty = next.y - prev.y;
+      const tl = Math.hypot(tx, ty) || 1;
+      tx /= tl;
+      ty /= tl;
+
+      let nx = -ty;
+      let ny = tx;
+      if (!isForeground(p.x + nx * 1.5, p.y + ny * 1.5)) {
+        nx = -nx;
+        ny = -ny;
+      }
+
+      const march = (dirX, dirY) => {
+        let dist = 1;
+        while (dist <= maxMarch && isForeground(p.x + dirX * dist, p.y + dirY * dist)) dist += 0.5;
+        return dist > maxMarch ? -1 : dist;
+      };
+
+      let t = march(nx, ny);
+      let mx = nx;
+      let my = ny;
+      if (t < 0) {
+        // Sharp inner corners: the exact normal can stay inside the wall.
+        // Try slightly rotated directions and take the first that exits.
+        for (const angle of [15, -15, 30, -30, 45, -45, 60, -60]) {
+          const rad = (angle * Math.PI) / 180;
+          const rx = nx * Math.cos(rad) - ny * Math.sin(rad);
+          const ry = nx * Math.sin(rad) + ny * Math.cos(rad);
+          const found = march(rx, ry);
+          if (found > 0) {
+            t = found;
+            mx = rx;
+            my = ry;
+            break;
+          }
+        }
+      }
+
+      if (t < 0) {
+        flush();
+        continue;
+      }
+
+      run.push({ x: p.x + (mx * t) / 2, y: p.y + (my * t) / 2 });
+    }
+    flush();
+  }
+  return paths;
+}
+
+/* ============================================================
+   Simplification and ordering
+   ============================================================ */
 
 /** Ramer-Douglas-Peucker polyline simplification. */
 export function simplifyRDP(points, epsilon = 1) {
@@ -128,7 +361,7 @@ export function simplifyRDP(points, epsilon = 1) {
   return points.filter((_, i) => keep[i]);
 }
 
-/** Chaikin corner cutting. Produces a smoother closed polyline. */
+/** Chaikin corner cutting. Produces a smoother polyline. */
 export function chaikin(points, iterations = 1, closed = true) {
   let pts = points;
   for (let it = 0; it < iterations; it++) {
@@ -199,65 +432,96 @@ export function orderPaths(paths) {
 
 /**
  * Drop paths that mostly retrace ground already covered by a kept path.
- * Diagonal self-touching contours can be discovered from several start
- * pixels; this keeps just one copy of each visual line.
+ * Cell matching is tolerant by one cell so near-identical copies
+ * (both sides of the same line) collapse into one.
  */
-function dedupePaths(paths, cell = 2, threshold = 0.85) {
+function dedupePaths(paths, cell = 3, threshold = 0.8) {
   const covered = new Set();
   const kept = [];
+  const key = (cx, cy) => `${cx},${cy}`;
+
   for (const path of paths) {
-    const cells = new Set();
-    for (const p of path) {
-      cells.add(((p.y / cell) | 0) * 100000 + ((p.x / cell) | 0));
-    }
-    if (!cells.size) continue;
+    const cells = path.map(p => [(p.x / cell) | 0, (p.y / cell) | 0]);
+    if (!cells.length) continue;
+
     let overlap = 0;
-    for (const c of cells) if (covered.has(c)) overlap++;
-    if (overlap / cells.size < threshold) {
+    for (const [cx, cy] of cells) {
+      let hit = false;
+      for (let oy = -1; oy <= 1 && !hit; oy++) {
+        for (let ox = -1; ox <= 1 && !hit; ox++) {
+          if (covered.has(key(cx + ox, cy + oy))) hit = true;
+        }
+      }
+      if (hit) overlap++;
+    }
+
+    if (overlap / cells.length < threshold) {
       kept.push(path);
-      for (const c of cells) covered.add(c);
+      for (const [cx, cy] of cells) covered.add(key(cx, cy));
     }
   }
   return kept;
 }
 
+/* ============================================================
+   Main entry
+   ============================================================ */
+
 /**
  * Trace a binary mask into a list of simplified, ordered polylines.
- * Every boundary is traced, so enclosed holes appear as inner contours.
+ * Thin line art becomes one centreline stroke per line (no redrawing),
+ * thick shapes keep their boundary outlines.
  */
 export function tracePaths(binary, width, height, options = {}) {
   const minLength = options.minLength ?? 10;
   const epsilon = options.epsilon ?? 1.2;
   const smoothing = options.smoothing ?? 1;
 
-  const visited = new Uint8Array(width * height);
-  const contours = [];
+  const { labels, stats } = analyzeComponents(binary, width, height);
 
-  const hasBackgroundNeighbour = (x, y) => {
-    for (let d = 0; d < 8; d++) {
-      const nx = x + DX[d];
-      const ny = y + DY[d];
-      if (nx < 0 || ny < 0 || nx >= width || ny >= height) return true;
-      if (binary[ny * width + nx] === 0) return true;
-    }
-    return false;
-  };
+  // A component is drawn as a centreline only when it is a long thin stroke;
+  // compact shapes keep their outline.
+  const isThin = stats.map(s => {
+    const thickness = (2 * s.area) / s.perimeter;
+    return thickness <= THIN_THICKNESS && s.maxDim >= 3 * thickness;
+  });
+  const thinMask = new Uint8Array(width * height);
+  const thickMask = new Uint8Array(width * height);
+  let hasThin = false;
+  let hasThick = false;
+  let maxThinThickness = 0;
 
-  for (let y = 1; y < height - 1; y++) {
-    for (let x = 1; x < width - 1; x++) {
-      const p = y * width + x;
-      if (binary[p] !== 1 || visited[p] || !hasBackgroundNeighbour(x, y)) continue;
-      const pts = traceBoundary(binary, width, height, x, y, visited);
-      if (pts && pts.length > minLength) contours.push(pts);
+  for (let p = 0; p < binary.length; p++) {
+    if (binary[p] !== 1) continue;
+    if (isThin[labels[p]]) {
+      thinMask[p] = 1;
+      hasThin = true;
+      maxThinThickness = Math.max(maxThinThickness, (2 * stats[labels[p]].area) / stats[labels[p]].perimeter);
+    } else {
+      thickMask[p] = 1;
+      hasThick = true;
     }
   }
 
+  let contours = [];
+  if (hasThin) {
+    contours.push(...traceCenterlines(thinMask, width, height, maxThinThickness));
+  }
+  if (hasThick) {
+    contours.push(...traceOutlines(thickMask, width, height));
+  }
+
+  // Dedupe while the paths are still dense (one point per pixel step).
+  contours = dedupePaths(contours);
+
   let paths = contours.map(pts => {
     let simplified = simplifyRDP(pts, epsilon);
-    if (smoothing > 0) simplified = chaikin(simplified, smoothing, true);
+    const closed = pts.length > 2 &&
+      Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) < 3;
+    if (smoothing > 0) simplified = chaikin(simplified, smoothing, closed);
     return simplified;
   });
 
   paths = paths.filter(p => pathLength(p) >= minLength);
-  return orderPaths(dedupePaths(paths));
+  return orderPaths(paths);
 }

@@ -48,7 +48,7 @@ test('tracePaths finds the outline of a filled square', () => {
   assert.ok(pathLength(paths[0]) > 30);
 });
 
-test('tracePaths finds a hole as a second contour', () => {
+test('tracePaths collapses a thin ring into one centreline stroke', () => {
   const width = 28;
   const height = 28;
   const binary = new Uint8Array(width * height);
@@ -60,7 +60,42 @@ test('tracePaths finds a hole as a second contour', () => {
   }
 
   const paths = tracePaths(binary, width, height, { minLength: 6, epsilon: 0.5, smoothing: 0 });
+  assert.equal(paths.length, 1);
+});
+
+test('tracePaths keeps both outlines of a thick ring', () => {
+  const width = 64;
+  const height = 64;
+  const binary = new Uint8Array(width * height);
+  for (let y = 2; y < 62; y++) {
+    for (let x = 2; x < 62; x++) binary[y * width + x] = 1;
+  }
+  for (let y = 27; y < 37; y++) {
+    for (let x = 27; x < 37; x++) binary[y * width + x] = 0;
+  }
+
+  const paths = tracePaths(binary, width, height, { minLength: 6, epsilon: 0.5, smoothing: 0 });
   assert.equal(paths.length, 2);
+});
+
+test('tracePaths draws a line once instead of retracing it', () => {
+  const width = 120;
+  const height = 120;
+  const binary = new Uint8Array(width * height);
+  const stamp = (cx, cy, r) => {
+    for (let y = Math.max(0, Math.floor(cy - r)); y < Math.min(height, cy + r + 1); y++) {
+      for (let x = Math.max(0, Math.floor(cx - r)); x < Math.min(width, cx + r + 1); x++) {
+        if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) binary[y * width + x] = 1;
+      }
+    }
+  };
+  for (let t = 0; t < Math.PI * 2; t += 0.01) stamp(60 + Math.cos(t) * 40, 60 + Math.sin(t) * 40, 2.5);
+
+  const paths = tracePaths(binary, width, height, { minLength: 8, epsilon: 1.2, smoothing: 1 });
+  assert.equal(paths.length, 1);
+  const drawn = paths.reduce((sum, p) => sum + pathLength(p), 0);
+  const ideal = 2 * Math.PI * 40;
+  assert.ok(drawn > ideal * 0.9 && drawn < ideal * 1.15, `drawn ${drawn} vs ideal ${ideal}`);
 });
 
 test('simplifyRDP removes collinear points', () => {
