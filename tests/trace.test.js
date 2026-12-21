@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { binarize, tracePaths, simplifyRDP, chaikin, pathLength, orderPaths } from '../js/trace.js';
+import { binarize, tracePaths, simplifyRDP, chaikin, pathLength, orderPaths, orderPathsRadial } from '../js/trace.js';
 import { translate } from '../js/i18n.js';
 
 function makeImageData(pixels, width, height) {
@@ -133,6 +133,52 @@ test('orderPaths keeps every path and starts with the longest', () => {
   const ordered = orderPaths(paths);
   assert.equal(ordered.length, 3);
   assert.equal(pathLength(ordered[0]), 50);
+});
+
+test('orderPathsRadial draws from the centre outwards', () => {
+  const at = (x, y) => [{ x, y }];
+  // symmetric around (0,0) so the design centre is (0,0)
+  const paths = [
+    at(0, -200), at(0, 200), at(200, 0), at(-200, 0), // outer
+    at(0, -100), at(0, 100), at(100, 0), at(-100, 0), // middle
+    at(0, -10), at(0, 10), at(10, 0), at(-10, 0)      // inner
+  ];
+  const ordered = orderPathsRadial(paths, 3);
+  const radii = ordered.map(p => Math.hypot(p[0].x, p[0].y));
+  const inner = radii.slice(0, 4);
+  const middle = radii.slice(4, 8);
+  const outer = radii.slice(8);
+  assert.ok(inner.every(r => r === 10));
+  assert.ok(middle.every(r => r === 100));
+  assert.ok(outer.every(r => r === 200));
+});
+
+test('orderPathsRadial walks 8 sectors clockwise from the top inside a layer', () => {
+  const r = 100;
+  // points at the centre of each 45° sector, starting at the top
+  const points = [];
+  for (let k = 0; k < 8; k++) {
+    const angle = ((22.5 + k * 45) * Math.PI) / 180;
+    points.push([r * Math.sin(angle), -r * Math.cos(angle)]);
+  }
+  const paths = points.map(([x, y]) => [{ x, y }]);
+  const ordered = orderPathsRadial(paths, 3);
+  ordered.forEach((p, i) => {
+    assert.ok(Math.abs(p[0].x - points[i][0]) < 0.001);
+    assert.ok(Math.abs(p[0].y - points[i][1]) < 0.001);
+  });
+});
+
+test('orderPathsRadial respects the layer count', () => {
+  const paths = [];
+  for (let i = 1; i <= 10; i++) paths.push([{ x: i * 10, y: 0 }, { x: -i * 10, y: 0 }]);
+  const ordered3 = orderPathsRadial(paths, 3);
+  const ordered5 = orderPathsRadial(paths, 5);
+  assert.equal(ordered3.length, 10);
+  assert.equal(ordered5.length, 10);
+  // both start with the innermost paths
+  assert.ok(Math.abs(ordered3[0][0].x) <= 10);
+  assert.ok(Math.abs(ordered5[0][0].x) <= 10);
 });
 
 test('translate falls back to English and interpolates values', () => {

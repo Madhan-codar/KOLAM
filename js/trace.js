@@ -431,6 +431,55 @@ export function orderPaths(paths) {
 }
 
 /**
+ * Order strokes like a kolam is drawn: from the centre outwards.
+ * Paths are grouped into radial layers (3 or 5), and inside a layer they are
+ * walked around the design in 8 angular parts, starting from the top.
+ */
+export function orderPathsRadial(paths, layerCount = 3) {
+  if (paths.length < 2) return paths.slice();
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const path of paths) {
+    for (const p of path) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+  }
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+
+  const items = paths.map(path => {
+    let radiusSum = 0;
+    let xSum = 0;
+    let ySum = 0;
+    for (const p of path) {
+      radiusSum += Math.hypot(p.x - cx, p.y - cy);
+      xSum += p.x;
+      ySum += p.y;
+    }
+    const n = Math.max(1, path.length);
+    const radius = radiusSum / n;
+    const angle = Math.atan2(ySum / n - cy, xSum / n - cx) + Math.PI / 2; // 0 = top
+    const normalized = ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const sector = Math.min(7, Math.floor(normalized / (Math.PI / 4)));
+    return { path, radius, sector };
+  });
+
+  const maxRadius = Math.max(...items.map(item => item.radius), 1);
+  for (const item of items) {
+    item.layer = Math.min(layerCount - 1, Math.floor((item.radius / maxRadius) * layerCount));
+  }
+
+  items.sort((a, b) => a.layer - b.layer || a.sector - b.sector || a.radius - b.radius);
+  return items.map(item => item.path);
+}
+
+/**
  * Drop paths that mostly retrace ground already covered by a kept path.
  * Cell matching is tolerant by one cell so near-identical copies
  * (both sides of the same line) collapse into one.
@@ -523,5 +572,7 @@ export function tracePaths(binary, width, height, options = {}) {
   });
 
   paths = paths.filter(p => pathLength(p) >= minLength);
-  return orderPaths(paths);
+  // Draw like a kolam: inner core first, then outwards, in 8 parts per layer.
+  const layerCount = paths.length >= 8 ? 5 : 3;
+  return orderPathsRadial(paths, layerCount);
 }
