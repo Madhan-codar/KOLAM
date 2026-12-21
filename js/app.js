@@ -330,6 +330,7 @@ function loadImageUrl(url, revoke = false) {
     showSourceInStage();
     els.exportBanner.classList.add('hidden');
     setStatus('statusLoaded', { w, h }, 'active');
+    traceCurrentImage({ auto: true });
   };
   img.onerror = () => {
     if (revoke) URL.revokeObjectURL(url);
@@ -390,7 +391,9 @@ function renderSamples() {
 
 /* ---------------- Tracing ---------------- */
 
-els.processBtn.addEventListener('click', () => {
+let traceTimer = null;
+
+function traceCurrentImage({ auto = false } = {}) {
   if (!sourceImageData) return;
   setStatus('statusTracing', {}, 'active');
   els.processBtn.disabled = true;
@@ -410,6 +413,11 @@ els.processBtn.addEventListener('click', () => {
     els.processBtn.disabled = false;
 
     if (!paths.length) {
+      state.rawPaths = [];
+      renderer.setSource([], 0, 0);
+      showSourceInStage();
+      els.playBtn.disabled = true;
+      els.recordBtn.disabled = true;
       setStatus('statusNoPaths');
       return;
     }
@@ -426,9 +434,17 @@ els.processBtn.addEventListener('click', () => {
     els.progressFill.style.width = '100%';
     els.timeElapsed.textContent = formatTime(state.duration);
     els.timeTotal.textContent = formatTime(state.duration);
-    switchSection('sectionLook');
-  }, 30);
-});
+    if (!auto) switchSection('sectionLook');
+  }, 20);
+}
+
+els.processBtn.addEventListener('click', () => traceCurrentImage({ auto: false }));
+
+function scheduleTrace() {
+  if (!sourceImageData) return;
+  clearTimeout(traceTimer);
+  traceTimer = setTimeout(() => traceCurrentImage({ auto: true }), 250);
+}
 
 /* ---------------- Playback ---------------- */
 
@@ -740,7 +756,10 @@ async function refreshHistory() {
 
 els.threshold.addEventListener('input', () => {
   els.threshVal.textContent = els.threshold.value;
+  scheduleTrace();
 });
+
+els.invertToggle.addEventListener('change', scheduleTrace);
 
 els.themeChips.addEventListener('click', event => {
   const chip = event.target.closest('.chip');

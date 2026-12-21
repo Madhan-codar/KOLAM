@@ -38,7 +38,7 @@ export const I18N = {
     thresholdLabel: 'Contrast Threshold',
     invertTitle: 'Invert Silhouette',
     invertSub: 'Enable for dark lines on light background',
-    traceBtn: 'Trace & Create Video →',
+    traceBtn: 'Re-trace',
 
     videoDownloaded: 'Video downloaded',
     dismiss: 'Dismiss',
@@ -139,7 +139,7 @@ export const I18N = {
     thresholdLabel: 'தெளிவு அளவு',
     invertTitle: 'படத்தை தலைகீழாக்கு',
     invertSub: 'வெள்ளை பின்னணியில் கருப்பு கோடுகளுக்கு',
-    traceBtn: 'தொடர்ந்து வீடியோ உருவாக்கு →',
+    traceBtn: 'மீண்டும் வரை',
 
     videoDownloaded: 'வீடியோ பதிவிறக்கப்பட்டது',
     dismiss: 'மூடு',
