@@ -6,7 +6,7 @@ const THEMES = {
   brown_rice: { line: '#fdfbf7', width: 5, dot: 'rgba(255,255,255,0.16)' },
   black_rice: { line: '#ffffff', width: 5, dot: 'rgba(255,255,255,0.16)' },
   notebook_pen: { line: '#1a365d', width: 3, dot: 'rgba(26,54,93,0.22)' },
-  empty: { line: '#00e5ff', width: 4, dot: 'rgba(0,229,255,0.22)' }
+  white_paper: { line: '#8e1d1d', width: 4, dot: 'rgba(0,0,0,0.14)' }
 };
 
 const CHALK_SVG = `
@@ -226,10 +226,10 @@ export class KolamRenderer {
     ctx.clearRect(0, 0, this.W, this.H);
 
     if (this.theme === 'brown_rice') {
-      ctx.fillStyle = '#2a1e18';
+      ctx.fillStyle = '#8e1d1d';
       ctx.fillRect(0, 0, this.W, this.H);
       for (let i = 0; i < 6000; i++) {
-        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.05)';
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.22)' : 'rgba(255,255,255,0.05)';
         ctx.fillRect(Math.random() * this.W, Math.random() * this.H, 2, 2);
       }
     } else if (this.theme === 'black_rice') {
@@ -251,6 +251,9 @@ export class KolamRenderer {
       ctx.moveTo(40, 0);
       ctx.lineTo(40, this.H);
       ctx.stroke();
+    } else if (this.theme === 'white_paper') {
+      ctx.fillStyle = '#f7f3ec';
+      ctx.fillRect(0, 0, this.W, this.H);
     }
 
     if (this.pulliDots) {
@@ -294,10 +297,34 @@ export class KolamRenderer {
 
   _drawSmooth(target) {
     const ctx = this.artCtx;
+    const double = this.style === 'double';
     ctx.strokeStyle = this.lineColor;
-    ctx.lineWidth = this.strokeWidth;
+    ctx.lineWidth = double ? Math.max(1, this.strokeWidth * 0.55) : this.strokeWidth;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    const gap = Math.max(1.5, this.strokeWidth * 0.9);
+
+    const strokeSegment = (a, b) => {
+      if (!double) {
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        return;
+      }
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len;
+      const ny = dx / len;
+      for (const offset of [-gap, gap]) {
+        ctx.beginPath();
+        ctx.moveTo(a.x + nx * offset, a.y + ny * offset);
+        ctx.lineTo(b.x + nx * offset, b.y + ny * offset);
+        ctx.stroke();
+      }
+    };
+
     const s = this.smooth;
 
     while (s.path < this.paths.length) {
@@ -317,10 +344,7 @@ export class KolamRenderer {
       }
       const end = s.segStart + d;
       if (target >= end) {
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
+        strokeSegment(a, b);
         s.segStart = end;
         s.seg++;
         this.penX = b.x;
@@ -330,10 +354,7 @@ export class KolamRenderer {
         if (t > 0) {
           const x = a.x + (b.x - a.x) * t;
           const y = a.y + (b.y - a.y) * t;
-          ctx.beginPath();
-          ctx.moveTo(a.x, a.y);
-          ctx.lineTo(x, y);
-          ctx.stroke();
+          strokeSegment(a, { x, y });
           this.penX = x;
           this.penY = y;
         }

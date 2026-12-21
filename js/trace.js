@@ -404,7 +404,7 @@ export function orderPaths(paths) {
     return dx * dx + dy * dy;
   };
   while (remaining.length) {
-    const end = ordered[ordered.length - 1].at(-1);
+    const end = ordered[ordered.length - 1][ordered[ordered.length - 1].length - 1];
     let bestIndex = 0;
     let bestDist = Infinity;
     let reverse = false;

@@ -43,7 +43,6 @@
     <div class="stage-area">
       <div class="canvas-container" id="canvasContainer">
         <canvas id="renderCanvas" width="540" height="960" aria-label="Kolam preview"></canvas>
-        <canvas id="sourceCanvas" width="480" height="480" class="hidden-canvas"></canvas>
         <div class="empty-placeholder" id="emptyPlaceholder">
           <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="3" width="18" height="18" rx="3"/>
@@ -54,6 +53,8 @@
           <small data-i18n="selectSub">Works best with clear silhouettes or line art</small>
         </div>
       </div>
+
+      <canvas id="sourceCanvas" width="480" height="480" hidden></canvas>
 
       <div class="progress-row">
         <span id="timeElapsed">0:00</span>
@@ -132,22 +133,23 @@
               <button class="chip active" data-value="brown_rice" data-i18n="themeMud" type="button">Mud Floor</button>
               <button class="chip" data-value="black_rice" data-i18n="themeBlack" type="button">Black Floor</button>
               <button class="chip" data-value="notebook_pen" data-i18n="themeNotebook" type="button">Notebook</button>
-              <button class="chip" data-value="empty" data-i18n="themeEmpty" type="button">Transparent</button>
+              <button class="chip" data-value="white_paper" data-i18n="themePaper" type="button">White Paper</button>
             </div>
           </div>
 
           <div class="chip-group">
             <span class="section-label" data-i18n="drawStyle">Drawing Style</span>
-            <div class="segmented" id="styleSegmented">
+            <div class="segmented segmented-3" id="styleSegmented">
               <button class="seg-btn active" data-value="textured" data-i18n="styleTextured" type="button">Textured Rice</button>
               <button class="seg-btn" data-value="smooth" data-i18n="styleSmooth" type="button">Smooth Line</button>
+              <button class="seg-btn" data-value="double" data-i18n="styleDouble" type="button">Double Line</button>
             </div>
           </div>
 
           <div class="chip-group">
             <span class="section-label" data-i18n="flourColor">Flour Colour</span>
             <div class="swatches" id="colorSwatches">
-              <button class="swatch swatch-default active" data-color="" data-i18n-aria="colorWhite" aria-label="White rice" type="button"></button>
+              <button class="swatch" data-color="#fdfbf7" data-i18n-aria="colorWhite" aria-label="White rice" style="--sw:#fdfbf7" type="button"></button>
               <button class="swatch" data-color="#ffd479" data-i18n-aria="colorGold" aria-label="Golden" style="--sw:#ffd479" type="button"></button>
               <button class="swatch" data-color="#ff6b9d" data-i18n-aria="colorPink" aria-label="Pink" style="--sw:#ff6b9d" type="button"></button>
               <button class="swatch" data-color="#7dffb3" data-i18n-aria="colorGreen" aria-label="Green" style="--sw:#7dffb3" type="button"></button>
@@ -204,22 +206,21 @@
               <button class="chip" data-value="300" type="button">5m</button>
             </div>
           </div>
+
+          <div class="chip-group">
+            <span class="section-label" data-i18n="resolution">Resolution</span>
+            <div class="chips-scroll" id="resolutionChips">
+              <button class="chip" data-value="540" type="button">540p</button>
+              <button class="chip active" data-value="1080" type="button">1080p</button>
+              <button class="chip" data-value="1440" type="button">2K</button>
+              <button class="chip" data-value="2160" type="button">4K</button>
+            </div>
+          </div>
         </div>
       </section>
 
       <!-- EXPORT -->
       <section class="panel-section" id="sectionExport">
-        <div class="card">
-          <div class="chip-group">
-            <span class="section-label" data-i18n="exportFormat">Export Format</span>
-            <div class="segmented segmented-3" id="formatSegmented">
-              <button class="seg-btn active" data-value="webm" type="button">WebM</button>
-              <button class="seg-btn" data-value="mp4" type="button">MP4</button>
-              <button class="seg-btn" data-value="png" data-i18n="formatPng" type="button">PNG</button>
-            </div>
-          </div>
-        </div>
-
         <div class="action-dock">
           <button class="btn btn-secondary" id="playBtn" disabled data-i18n="playBtn" type="button">▶ Play</button>
           <button class="btn btn-primary" id="recordBtn" disabled data-i18n="downloadBtn" type="button">⬇ Download Video</button>
@@ -241,6 +242,8 @@
           <div class="history-list" id="historyList"></div>
           <div class="history-empty" id="historyEmpty" data-i18n="historyEmpty">Nothing exported yet</div>
         </div>
+
+        <div class="version-label" id="versionLabel"></div>
       </section>
 
     </div>

@@ -561,10 +561,6 @@ input[type=range] {
   box-shadow: 0 0 0 3px var(--accent-dim);
 }
 
-.swatch-default {
-  background: conic-gradient(#fdfbf7, #ffd479, #00e5ff, #1a365d, #fdfbf7);
-}
-
 .swatch-custom {
   display: grid;
   place-items: center;
@@ -663,6 +659,14 @@ input[type=range] {
 .history-empty {
   color: var(--muted);
   font-size: 0.8rem;
+}
+
+.version-label {
+  text-align: center;
+  font-size: 0.7rem;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  padding: 2px 0 8px;
 }
 
 /* Strip menu */

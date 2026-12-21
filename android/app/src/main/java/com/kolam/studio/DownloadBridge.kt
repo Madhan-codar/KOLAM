@@ -104,4 +104,7 @@ class DownloadBridge(private val activity: MainActivity) {
     fun checkForUpdates() {
         activity.runOnUiThread { activity.checkForUpdates() }
     }
+
+    @JavascriptInterface
+    fun getVersion(): String = BuildConfig.VERSION_NAME
 }

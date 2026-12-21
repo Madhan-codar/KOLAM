@@ -1,4 +1,4 @@
-/* Kolam Studio - English / Tamil strings */
+﻿/* Kolam Studio - English / Tamil strings */
 
 export const I18N = {
   en: {
@@ -17,13 +17,11 @@ export const I18N = {
     statusCreatingPct: 'Rendering {p}%',
     statusDownloaded: 'Video downloaded!',
     statusUnsupported: 'Video export not supported here',
-    statusPng: 'Snapshot saved',
     statusExportFailed: 'Export failed',
     statusImageError: 'Could not open that image',
     statusCheckingUpdate: 'Checking for updates…',
     statusUpdateCheckFailed: 'Update check failed',
     statusUpdateFound: 'Update available',
-    checkUpdate: 'Check for update',
 
     sourceImage: '1 · Source Image',
     selectTitle: 'Select or Capture Image',
@@ -49,11 +47,12 @@ export const I18N = {
     themeMud: 'Mud Floor',
     themeBlack: 'Black Floor',
     themeNotebook: 'Notebook',
-    themeEmpty: 'Transparent',
+    themePaper: 'White Paper',
 
     drawStyle: 'Drawing Style',
     styleTextured: 'Textured Rice',
     styleSmooth: 'Smooth Line',
+    styleDouble: 'Double Line',
 
     presets: 'Presets',
     presetClassic: 'Classic',
@@ -63,6 +62,7 @@ export const I18N = {
 
     aspectRatio: 'Aspect Ratio',
     duration: 'Duration',
+    resolution: 'Resolution',
 
     flourColor: 'Flour Colour',
     colorWhite: 'White rice',
@@ -75,11 +75,6 @@ export const I18N = {
     pulliTitle: 'Pulli Dots',
     pulliSub: 'Show the dot grid under the kolam',
 
-    exportFormat: 'Export Format',
-    formatWebm: 'WebM',
-    formatMp4: 'MP4',
-    formatPng: 'PNG',
-
     recentExports: 'Recent Exports',
     historyEmpty: 'Nothing exported yet',
     downloadLabel: 'Download',
@@ -90,16 +85,12 @@ export const I18N = {
     playBtn: '▶ Play',
     stopBtn: '⏹ Stop',
     downloadBtn: '⬇ Download Video',
-    downloadPngBtn: '⬇ Download Image',
     cancelBtn: '⏹ Cancel',
 
     stripSource: 'Image',
     stripLook: 'Look',
     stripTiming: 'Timing',
-    stripExport: 'Export',
-
-    tabChoose: '1. Choose Image',
-    tabMake: '2. Make Video'
+    stripExport: 'Export'
   },
 
   ta: {
@@ -118,13 +109,11 @@ export const I18N = {
     statusCreatingPct: 'உருவாக்கம் {p}%',
     statusDownloaded: 'வீடியோ பதிவிறக்கப்பட்டது!',
     statusUnsupported: 'இங்கு வீடியோ ஏற்றுமதி ஆதரிக்கப்படவில்லை',
-    statusPng: 'படம் சேமிக்கப்பட்டது',
     statusExportFailed: 'ஏற்றுமதி தோல்வியடைந்தது',
     statusImageError: 'அந்தப் படத்தைத் திறக்க முடியவில்லை',
     statusCheckingUpdate: 'புதுப்பிப்பு சரிபார்க்கப்படுகிறது…',
     statusUpdateCheckFailed: 'புதுப்பிப்பு சரிபார்ப்பு தோல்வி',
     statusUpdateFound: 'புதுப்பிப்பு உள்ளது',
-    checkUpdate: 'புதுப்பிப்பை சரிபார்',
 
     sourceImage: '1 · மூலப் படம்',
     selectTitle: 'படத்தைத் தேர்ந்தெடுக்கவும் அல்லது எடுக்கவும்',
@@ -150,11 +139,12 @@ export const I18N = {
     themeMud: 'மண் தரை',
     themeBlack: 'கருப்பு தரை',
     themeNotebook: 'நோட்டுப் புத்தகம்',
-    themeEmpty: 'வெற்று பின்னணி',
+    themePaper: 'வெள்ளைத் தாள்',
 
     drawStyle: 'வரையும் பாணி',
     styleTextured: 'அரிசி மாவு',
     styleSmooth: 'மென்மையான கோடு',
+    styleDouble: 'இரட்டைக் கோடு',
 
     presets: 'முன்னமைவுகள்',
     presetClassic: 'பாரம்பரியம்',
@@ -164,6 +154,7 @@ export const I18N = {
 
     aspectRatio: 'திரை விகிதம்',
     duration: 'நேரம்',
+    resolution: 'தெளிவுத்திறன்',
 
     flourColor: 'மாவு நிறம்',
     colorWhite: 'வெள்ளை அரிசி',
@@ -176,31 +167,22 @@ export const I18N = {
     pulliTitle: 'புள்ளி வரிசை',
     pulliSub: 'கோலத்தின் கீழ் புள்ளிகளைக் காட்டு',
 
-    exportFormat: 'ஏற்றுமதி வடிவம்',
-    formatWebm: 'WebM',
-    formatMp4: 'MP4',
-    formatPng: 'PNG',
-
     recentExports: 'சமீபத்திய ஏற்றுமதிகள்',
     historyEmpty: 'இன்னும் எதுவும் இல்லை',
     downloadLabel: 'பதிவிறக்கு',
     deleteLabel: 'நீக்கு',
 
-    unsupportedMp4: 'இங்கு MP4 இல்லை — WebM ஆக ஏற்றுமதி செய்யப்படுகிறது',
+    unsupportedMp4: 'இங்கு MP4 இல்லை - WebM ஆக ஏற்றுமதி செய்யப்படுகிறது',
 
     playBtn: '▶ இயக்கு',
     stopBtn: '⏹ நிறுத்து',
     downloadBtn: '⬇ வீடியோ பதிவிறக்கு',
-    downloadPngBtn: '⬇ படத்தை பதிவிறக்கு',
     cancelBtn: '⏹ ரத்து செய்',
 
     stripSource: 'படம்',
     stripLook: 'தோற்றம்',
     stripTiming: 'நேரம்',
-    stripExport: 'ஏற்றுமதி',
-
-    tabChoose: '1. படம் தேர்வு',
-    tabMake: '2. வீடியோ செய்'
+    stripExport: 'ஏற்றுமதி'
   }
 };
 

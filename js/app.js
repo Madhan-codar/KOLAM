@@ -3,7 +3,7 @@
 import { translate as t } from './i18n.js';
 import { binarize, tracePaths } from './trace.js';
 import { KolamRenderer } from './render.js';
-import { exportVideo, saveBlob, hasAndroidBridge, canvasToBlob } from './export.js';
+import { exportVideo, saveBlob, hasAndroidBridge } from './export.js';
 
 const $ = id => document.getElementById(id);
 
@@ -38,7 +38,7 @@ const els = {
   styleSegmented: $('styleSegmented'),
   durationChips: $('durationChips'),
   aspectChips: $('aspectChips'),
-  formatSegmented: $('formatSegmented'),
+  resolutionChips: $('resolutionChips'),
   presetChips: $('presetChips'),
   colorSwatches: $('colorSwatches'),
   customColor: $('customColor'),
@@ -52,7 +52,8 @@ const els = {
 
   stripBar: $('stripBar'),
   panel: $('panel'),
-  updateBtn: $('updateBtn')
+  updateBtn: $('updateBtn'),
+  versionLabel: $('versionLabel')
 };
 
 const srcCtx = els.sourceCanvas.getContext('2d', { willReadFrequently: true });
@@ -67,7 +68,7 @@ const ASPECT_PRESETS = {
 const PRESETS = {
   classic: { theme: 'brown_rice', style: 'textured', flourColor: '', lineWidth: 5, pulli: true, duration: 60, aspect: '9:16' },
   notebook: { theme: 'notebook_pen', style: 'smooth', flourColor: '', lineWidth: 3, pulli: false, duration: 45, aspect: '9:16' },
-  neon: { theme: 'empty', style: 'smooth', flourColor: '#00e5ff', lineWidth: 4, pulli: false, duration: 30, aspect: '1:1' },
+  neon: { theme: 'black_rice', style: 'smooth', flourColor: '#00e5ff', lineWidth: 4, pulli: false, duration: 30, aspect: '1:1' },
   gold: { theme: 'black_rice', style: 'textured', flourColor: '#ffd479', lineWidth: 6, pulli: true, duration: 60, aspect: '9:16' }
 };
 
@@ -84,7 +85,7 @@ const state = {
   flourColor: '',
   lineWidth: 5,
   pulli: true,
-  format: 'webm',
+  resolution: 1080,
   rawPaths: [],
   imageW: 0,
   imageH: 0
@@ -113,16 +114,19 @@ function loadSettings() {
       return;
     }
     const saved = JSON.parse(raw);
-    const allowed = ['lang', 'theme', 'style', 'duration', 'aspect', 'flourColor', 'lineWidth', 'pulli', 'format'];
+    const allowed = ['lang', 'theme', 'style', 'duration', 'aspect', 'flourColor', 'lineWidth', 'pulli', 'resolution'];
     for (const key of allowed) {
       if (saved[key] !== undefined) state[key] = saved[key];
     }
+    // Migrate the old "transparent" theme to white paper.
+    if (state.theme === 'empty') state.theme = 'white_paper';
   } catch {
     /* ignore corrupt storage */
   }
   if (!ASPECT_PRESETS[state.aspect]) state.aspect = '9:16';
-  if (!['textured', 'smooth'].includes(state.style)) state.style = 'textured';
-  if (!['webm', 'mp4', 'png'].includes(state.format)) state.format = 'webm';
+  if (!['textured', 'smooth', 'double'].includes(state.style)) state.style = 'textured';
+  if (!['brown_rice', 'black_rice', 'notebook_pen', 'white_paper'].includes(state.theme)) state.theme = 'brown_rice';
+  if (![540, 1080, 1440, 2160].includes(Number(state.resolution))) state.resolution = 1080;
 }
 
 function saveSettings() {
@@ -138,13 +142,45 @@ function saveSettings() {
         flourColor: state.flourColor,
         lineWidth: state.lineWidth,
         pulli: state.pulli,
-        format: state.format
+        resolution: state.resolution
       })
     );
   } catch {
     /* storage may be unavailable */
   }
 }
+
+/* ---------------- Error reporting ---------------- */
+
+const WEB_VERSION = '2.0.6';
+
+function reportError(err) {
+  const message = (err && (err.message || (err.reason && err.reason.message))) || String(err);
+  console.error(err);
+  els.statusPill.textContent = `⚠ ${message}`.slice(0, 90);
+  els.statusPill.className = 'status-pill recording';
+}
+
+window.addEventListener('error', event => {
+  if (event.error) reportError(event.error);
+});
+
+window.addEventListener('unhandledrejection', event => {
+  reportError(event.reason);
+});
+
+// Handy from DevTools / adb: window.kolamDiagnostics()
+window.kolamDiagnostics = () => ({
+  webVersion: WEB_VERSION,
+  status: lastStatus.key,
+  paths: state.rawPaths.length,
+  theme: state.theme,
+  style: state.style,
+  aspect: state.aspect,
+  duration: state.duration,
+  resolution: state.resolution,
+  android: hasAndroidBridge() ? window.AndroidBridge.getVersion() : null
+});
 
 /* ---------------- Localisation ---------------- */
 
@@ -174,11 +210,9 @@ function applyLanguage(lang) {
 }
 
 function updateRecordLabel() {
-  if (isExporting) {
-    els.recordBtn.textContent = t(state.lang, 'cancelBtn');
-    return;
-  }
-  els.recordBtn.textContent = t(state.lang, state.format === 'png' ? 'downloadPngBtn' : 'downloadBtn');
+  els.recordBtn.textContent = isExporting
+    ? t(state.lang, 'cancelBtn')
+    : t(state.lang, 'downloadBtn');
 }
 
 /* ---------------- Helpers ---------------- */
@@ -282,7 +316,7 @@ function syncControls() {
   setActiveChip(els.styleSegmented, state.style);
   setActiveChip(els.aspectChips, state.aspect);
   setActiveChip(els.durationChips, state.duration);
-  setActiveChip(els.formatSegmented, state.format);
+  setActiveChip(els.resolutionChips, state.resolution);
 
   const matchingPreset = Object.entries(PRESETS).find(([, preset]) =>
     preset.theme === state.theme &&
@@ -331,7 +365,7 @@ function loadImageUrl(url, revoke = false) {
     showSourceInStage();
     els.exportBanner.classList.add('hidden');
     setStatus('statusLoaded', { w, h }, 'active');
-    traceCurrentImage({ auto: true, play: true });
+    traceCurrentImage({ auto: true });
   };
   img.onerror = () => {
     if (revoke) URL.revokeObjectURL(url);
@@ -400,43 +434,48 @@ function traceCurrentImage({ auto = false, play = false } = {}) {
   els.processBtn.disabled = true;
 
   setTimeout(() => {
-    const { binary, width, height } = binarize(
-      sourceImageData,
-      parseInt(els.threshold.value, 10),
-      els.invertToggle.checked
-    );
-    const paths = tracePaths(binary, width, height, {
-      minLength: 8,
-      epsilon: 1.2,
-      smoothing: 1
-    });
+    try {
+      const { binary, width, height } = binarize(
+        sourceImageData,
+        parseInt(els.threshold.value, 10),
+        els.invertToggle.checked
+      );
+      const paths = tracePaths(binary, width, height, {
+        minLength: 8,
+        epsilon: 1.2,
+        smoothing: 1
+      });
 
-    els.processBtn.disabled = false;
+      els.processBtn.disabled = false;
 
-    if (!paths.length) {
-      state.rawPaths = [];
-      renderer.setSource([], 0, 0);
-      showSourceInStage();
-      els.playBtn.disabled = true;
-      els.recordBtn.disabled = true;
-      setStatus('statusNoPaths');
-      return;
+      if (!paths.length) {
+        state.rawPaths = [];
+        renderer.setSource([], 0, 0);
+        showSourceInStage();
+        els.playBtn.disabled = true;
+        els.recordBtn.disabled = true;
+        setStatus('statusNoPaths');
+        return;
+      }
+
+      state.rawPaths = paths;
+      state.imageW = width;
+      state.imageH = height;
+      renderer.setSource(paths, width, height);
+      renderer.drawFrame(1);
+
+      setStatus('statusPathsReady', { n: paths.length }, 'active');
+      els.playBtn.disabled = false;
+      els.recordBtn.disabled = false;
+      els.progressFill.style.width = '100%';
+      els.timeElapsed.textContent = formatTime(state.duration);
+      els.timeTotal.textContent = formatTime(state.duration);
+      if (play) startPreview();
+      else if (!auto) switchSection('sectionLook');
+    } catch (err) {
+      els.processBtn.disabled = false;
+      reportError(err);
     }
-
-    state.rawPaths = paths;
-    state.imageW = width;
-    state.imageH = height;
-    renderer.setSource(paths, width, height);
-    renderer.drawFrame(1);
-
-    setStatus('statusPathsReady', { n: paths.length }, 'active');
-    els.playBtn.disabled = false;
-    els.recordBtn.disabled = false;
-    els.progressFill.style.width = '100%';
-    els.timeElapsed.textContent = formatTime(state.duration);
-    els.timeTotal.textContent = formatTime(state.duration);
-    if (play) startPreview();
-    else if (!auto) switchSection('sectionLook');
   }, 20);
 }
 
@@ -480,20 +519,29 @@ function startPreview() {
   const startTime = performance.now();
 
   function step(now) {
-    const progress = Math.min(1, (now - startTime) / durationMs);
-    renderer.drawFrame(progress);
-    els.progressFill.style.width = `${(progress * 100).toFixed(1)}%`;
-    els.timeElapsed.textContent = formatTime(progress * state.duration);
+    try {
+      const progress = Math.min(1, (now - startTime) / durationMs);
+      renderer.drawFrame(progress);
+      els.progressFill.style.width = `${(progress * 100).toFixed(1)}%`;
+      els.timeElapsed.textContent = formatTime(progress * state.duration);
 
-    if (progress < 1) {
-      animFrame = requestAnimationFrame(step);
-    } else {
+      if (progress < 1) {
+        animFrame = requestAnimationFrame(step);
+      } else {
+        animFrame = null;
+        isPlaying = false;
+        els.playBtn.textContent = t(state.lang, 'playBtn');
+        els.playBtn.disabled = false;
+        els.recordBtn.disabled = false;
+        setStatus('statusPreviewDone', {}, 'active');
+      }
+    } catch (err) {
       animFrame = null;
       isPlaying = false;
       els.playBtn.textContent = t(state.lang, 'playBtn');
-      els.playBtn.disabled = false;
-      els.recordBtn.disabled = false;
-      setStatus('statusPreviewDone', {}, 'active');
+      els.playBtn.disabled = !state.rawPaths.length;
+      els.recordBtn.disabled = !state.rawPaths.length;
+      reportError(err);
     }
   }
 
@@ -512,14 +560,24 @@ els.playBtn.addEventListener('click', () => {
 
 /* ---------------- Export ---------------- */
 
-async function exportSnapshot() {
-  const offscreen = document.createElement('canvas');
-  offscreen.width = renderer.W;
-  offscreen.height = renderer.H;
-  const ctx = offscreen.getContext('2d');
-  renderer.resetArt();
-  renderer.drawFrame(1, ctx);
-  return canvasToBlob(offscreen);
+function createExportRenderer() {
+  const [baseW, baseH] = ASPECT_PRESETS[state.aspect] || ASPECT_PRESETS['9:16'];
+  const baseShort = Math.min(baseW, baseH);
+  const scale = state.resolution / baseShort;
+  const width = Math.max(2, Math.round((baseW * scale) / 2) * 2);
+  const height = Math.max(2, Math.round((baseH * scale) / 2) * 2);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+
+  const exportRenderer = new KolamRenderer(canvas);
+  exportRenderer.setTheme(state.theme);
+  exportRenderer.setStyle(state.style);
+  exportRenderer.setOptions({ flourColor: state.flourColor, lineWidth: state.lineWidth, pulliDots: state.pulli });
+  exportRenderer.setSource(state.rawPaths, state.imageW, state.imageH);
+  exportRenderer.chalk = renderer.chalk; // reuse the already-loaded chalk image
+  return exportRenderer;
 }
 
 function showExportBanner(blob, name) {
@@ -552,40 +610,32 @@ els.recordBtn.addEventListener('click', async () => {
   setStatus('statusCreating', {}, 'recording');
 
   try {
-    if (state.format === 'png') {
-      const blob = await exportSnapshot();
-      const name = `kolam-${state.duration}s.png`;
-      await saveBlob(blob, name);
-      showExportBanner(blob, name);
-      await addToHistory(name, blob);
-      setStatus('statusPng', {}, 'active');
-    } else {
-      const result = await exportVideo({
-        renderer,
-        duration: state.duration,
-        fps: 30,
-        format: state.format,
-        onProgress: progress => {
-          const pct = Math.round(progress * 100);
-          els.progressFill.style.width = `${pct}%`;
-          els.timeElapsed.textContent = formatTime(progress * state.duration);
-          setStatus('statusCreatingPct', { p: pct }, 'recording');
-        },
-        isCancelled: () => exportCancelled
-      });
+    const exportRenderer = createExportRenderer();
+    const result = await exportVideo({
+      renderer: exportRenderer,
+      duration: state.duration,
+      fps: 30,
+      format: 'mp4',
+      onProgress: progress => {
+        const pct = Math.round(progress * 100);
+        els.progressFill.style.width = `${pct}%`;
+        els.timeElapsed.textContent = formatTime(progress * state.duration);
+        setStatus('statusCreatingPct', { p: pct }, 'recording');
+      },
+      isCancelled: () => exportCancelled
+    });
 
-      if (!result) {
-        setStatus('statusStopped', {}, 'active');
+    if (!result) {
+      setStatus('statusStopped', {}, 'active');
+    } else {
+      const name = `kolam-${state.resolution}p-${state.duration}s.${result.extension}`;
+      await saveBlob(result.blob, name);
+      showExportBanner(result.blob, name);
+      await addToHistory(name, result.blob);
+      if (result.extension !== 'mp4') {
+        setStatus('unsupportedMp4', {}, 'active');
       } else {
-        const name = `kolam-${state.duration}s.${result.extension}`;
-        await saveBlob(result.blob, name);
-        showExportBanner(result.blob, name);
-        await addToHistory(name, result.blob);
-        if (result.requestedFormat === 'mp4' && result.extension !== 'mp4') {
-          setStatus('unsupportedMp4', {}, 'active');
-        } else {
-          setStatus('statusDownloaded', {}, 'active');
-        }
+        setStatus('statusDownloaded', {}, 'active');
       }
     }
   } catch (err) {
@@ -793,11 +843,10 @@ els.durationChips.addEventListener('click', event => {
   saveSettings();
 });
 
-els.formatSegmented.addEventListener('click', event => {
-  const btn = event.target.closest('.seg-btn');
-  if (!btn) return;
-  state.format = btn.dataset.value;
-  updateRecordLabel();
+els.resolutionChips.addEventListener('click', event => {
+  const chip = event.target.closest('.chip');
+  if (!chip) return;
+  state.resolution = parseInt(chip.dataset.value, 10);
   syncControls();
   saveSettings();
 });
@@ -909,6 +958,9 @@ function init() {
   els.timeTotal.textContent = formatTime(state.duration);
   setStatus('statusChoose');
   updateRecordLabel();
+  els.versionLabel.textContent =
+    `Kolam Studio · web ${WEB_VERSION}` +
+    (hasAndroidBridge() ? ` · app ${window.AndroidBridge.getVersion()}` : '');
   refreshHistory();
   registerServiceWorker();
 }
