@@ -51,7 +51,8 @@ const els = {
   historyEmpty: $('historyEmpty'),
 
   stripBar: $('stripBar'),
-  panel: $('panel')
+  panel: $('panel'),
+  updateBtn: $('updateBtn')
 };
 
 const srcCtx = els.sourceCanvas.getContext('2d', { willReadFrequently: true });
@@ -830,6 +831,36 @@ els.stripBar.addEventListener('click', event => {
   const btn = event.target.closest('.strip-btn');
   if (btn) switchSection(btn.dataset.section);
 });
+
+// Manual update check - only available inside the Android wrapper.
+if (hasAndroidBridge()) {
+  els.updateBtn.classList.remove('hidden');
+  let statusBeforeCheck = null;
+
+  els.updateBtn.addEventListener('click', () => {
+    try {
+      statusBeforeCheck = { key: lastStatus.key, vars: lastStatus.vars };
+      window.AndroidBridge.checkForUpdates();
+      setStatus('statusCheckingUpdate', {}, 'active');
+    } catch (err) {
+      console.error(err);
+      setStatus('statusUpdateCheckFailed');
+    }
+  });
+
+  // Called from the Android side when the check finishes.
+  window.kolamUpdateChecked = foundUpdate => {
+    if (lastStatus.key !== 'statusCheckingUpdate') return;
+    if (foundUpdate) {
+      setStatus('statusUpdateFound', {}, 'active');
+    } else if (statusBeforeCheck) {
+      setStatus(statusBeforeCheck.key, statusBeforeCheck.vars);
+    } else {
+      setStatus('statusChoose');
+    }
+    statusBeforeCheck = null;
+  };
+}
 
 els.fileInput.addEventListener('change', event => handleFile(event.target.files[0]));
 els.cameraInput.addEventListener('change', event => handleFile(event.target.files[0]));

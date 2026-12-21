@@ -65,6 +65,12 @@ class UpdateManager(private val activity: MainActivity) {
         }
     }
 
+    /** Manual check, triggered from the header button in the web app. */
+    fun checkNow() {
+        android.util.Log.d("KolamUpdate", "Manual update check requested")
+        checkForUpdates(manual = true)
+    }
+
     fun onPause() {
         handler.removeCallbacks(periodicCheck)
     }
@@ -81,8 +87,10 @@ class UpdateManager(private val activity: MainActivity) {
             val result = runCatching { fetchLatestRelease() }
             activity.runOnUiThread {
                 checkInFlight = false
+                var found = false
                 result.onSuccess { release ->
                     if (release != null && isNewer(release.version, BuildConfig.VERSION_NAME)) {
+                        found = true
                         showUpdateDialog(release)
                     } else if (manual) {
                         Toast.makeText(activity, R.string.update_none, Toast.LENGTH_SHORT).show()
@@ -92,6 +100,7 @@ class UpdateManager(private val activity: MainActivity) {
                         Toast.makeText(activity, R.string.update_check_failed, Toast.LENGTH_SHORT).show()
                     }
                 }
+                activity.onUpdateCheckFinished(found)
             }
         }
     }

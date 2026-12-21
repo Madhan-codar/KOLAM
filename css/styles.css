@@ -111,6 +111,24 @@ html, body {
   color: #061018;
 }
 
+.icon-btn {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--accent);
+  cursor: pointer;
+  transition: 0.15s;
+}
+
+.icon-btn svg { width: 17px; height: 17px; }
+.icon-btn:active { transform: scale(0.94); }
+
 .status-pill {
   font-size: 0.72rem;
   font-weight: 600;
@@ -120,6 +138,8 @@ html, body {
   color: var(--muted);
   border: 1px solid var(--border);
   max-width: 150px;
+  min-width: 0;
+  flex-shrink: 1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

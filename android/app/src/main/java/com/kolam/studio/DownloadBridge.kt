@@ -98,4 +98,10 @@ class DownloadBridge(private val activity: MainActivity) {
         legacyFile?.delete()
         legacyFile = null
     }
+
+    /** Header "check for update" button in the web app. */
+    @JavascriptInterface
+    fun checkForUpdates() {
+        activity.runOnUiThread { activity.checkForUpdates() }
+    }
 }

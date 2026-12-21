@@ -20,6 +20,10 @@ export const I18N = {
     statusPng: 'Snapshot saved',
     statusExportFailed: 'Export failed',
     statusImageError: 'Could not open that image',
+    statusCheckingUpdate: 'Checking for updates…',
+    statusUpdateCheckFailed: 'Update check failed',
+    statusUpdateFound: 'Update available',
+    checkUpdate: 'Check for update',
 
     sourceImage: '1 · Source Image',
     selectTitle: 'Select or Capture Image',
@@ -117,6 +121,10 @@ export const I18N = {
     statusPng: 'படம் சேமிக்கப்பட்டது',
     statusExportFailed: 'ஏற்றுமதி தோல்வியடைந்தது',
     statusImageError: 'அந்தப் படத்தைத் திறக்க முடியவில்லை',
+    statusCheckingUpdate: 'புதுப்பிப்பு சரிபார்க்கப்படுகிறது…',
+    statusUpdateCheckFailed: 'புதுப்பிப்பு சரிபார்ப்பு தோல்வி',
+    statusUpdateFound: 'புதுப்பிப்பு உள்ளது',
+    checkUpdate: 'புதுப்பிப்பை சரிபார்',
 
     sourceImage: '1 · மூலப் படம்',
     selectTitle: 'படத்தைத் தேர்ந்தெடுக்கவும் அல்லது எடுக்கவும்',

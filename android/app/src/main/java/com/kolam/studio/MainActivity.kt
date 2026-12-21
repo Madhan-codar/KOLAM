@@ -70,6 +70,7 @@ class MainActivity : AppCompatActivity() {
 
         webView = findViewById(R.id.webView)
         webView.setBackgroundColor(Color.parseColor("#0D0F14"))
+        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         updateManager = UpdateManager(this)
         downloadBridge = DownloadBridge(this)
 
@@ -194,6 +195,21 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         updateManager.onResume()
+    }
+
+    /** Called from the web app through the AndroidBridge. */
+    fun checkForUpdates() {
+        updateManager.checkNow()
+    }
+
+    /** Lets the web UI reset its "checking" indicator. */
+    fun onUpdateCheckFinished(foundUpdate: Boolean) {
+        webView.post {
+            webView.evaluateJavascript(
+                "window.kolamUpdateChecked && window.kolamUpdateChecked($foundUpdate)",
+                null
+            )
+        }
     }
 
     override fun onPause() {
