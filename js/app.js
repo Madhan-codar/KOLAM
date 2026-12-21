@@ -266,6 +266,7 @@ function applyAspect() {
 }
 
 function refreshAll() {
+  if (isPlaying) stopPlayback(false);
   renderer.setTheme(state.theme);
   renderer.setStyle(state.style);
   renderer.setOptions({ flourColor: state.flourColor, lineWidth: state.lineWidth, pulliDots: state.pulli });
@@ -330,7 +331,7 @@ function loadImageUrl(url, revoke = false) {
     showSourceInStage();
     els.exportBanner.classList.add('hidden');
     setStatus('statusLoaded', { w, h }, 'active');
-    traceCurrentImage({ auto: true });
+    traceCurrentImage({ auto: true, play: true });
   };
   img.onerror = () => {
     if (revoke) URL.revokeObjectURL(url);
@@ -393,7 +394,7 @@ function renderSamples() {
 
 let traceTimer = null;
 
-function traceCurrentImage({ auto = false } = {}) {
+function traceCurrentImage({ auto = false, play = false } = {}) {
   if (!sourceImageData) return;
   setStatus('statusTracing', {}, 'active');
   els.processBtn.disabled = true;
@@ -434,7 +435,8 @@ function traceCurrentImage({ auto = false } = {}) {
     els.progressFill.style.width = '100%';
     els.timeElapsed.textContent = formatTime(state.duration);
     els.timeTotal.textContent = formatTime(state.duration);
-    if (!auto) switchSection('sectionLook');
+    if (play) startPreview();
+    else if (!auto) switchSection('sectionLook');
   }, 20);
 }
 
