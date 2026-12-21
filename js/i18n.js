@@ -89,6 +89,11 @@ export const I18N = {
     downloadPngBtn: '⬇ Download Image',
     cancelBtn: '⏹ Cancel',
 
+    stripSource: 'Image',
+    stripLook: 'Look',
+    stripTiming: 'Timing',
+    stripExport: 'Export',
+
     tabChoose: '1. Choose Image',
     tabMake: '2. Make Video'
   },
@@ -180,6 +185,11 @@ export const I18N = {
     downloadBtn: '⬇ வீடியோ பதிவிறக்கு',
     downloadPngBtn: '⬇ படத்தை பதிவிறக்கு',
     cancelBtn: '⏹ ரத்து செய்',
+
+    stripSource: 'படம்',
+    stripLook: 'தோற்றம்',
+    stripTiming: 'நேரம்',
+    stripExport: 'ஏற்றுமதி',
 
     tabChoose: '1. படம் தேர்வு',
     tabMake: '2. வீடியோ செய்'

@@ -13,7 +13,6 @@ const els = {
   sourceCanvas: $('sourceCanvas'),
   renderCanvas: $('renderCanvas'),
   canvasContainer: $('canvasContainer'),
-  previewBox: $('previewBox'),
   emptyPlaceholder: $('emptyPlaceholder'),
 
   fileInput: $('fileInput'),
@@ -51,8 +50,8 @@ const els = {
   historyList: $('historyList'),
   historyEmpty: $('historyEmpty'),
 
-  tabInput: $('tabInput'),
-  tabStudio: $('tabStudio')
+  stripBar: $('stripBar'),
+  panel: $('panel')
 };
 
 const srcCtx = els.sourceCanvas.getContext('2d', { willReadFrequently: true });
@@ -213,9 +212,14 @@ function setActiveChip(container, value) {
   });
 }
 
-function switchTab(targetId) {
-  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === targetId));
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.target === targetId));
+function switchSection(targetId) {
+  document.querySelectorAll('.panel-section').forEach(section => {
+    section.classList.toggle('active', section.id === targetId);
+  });
+  document.querySelectorAll('.strip-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.section === targetId);
+  });
+  if (els.panel) els.panel.scrollTop = 0;
 }
 
 function svgToDataUrl(svg) {
@@ -231,7 +235,6 @@ function createRenderer() {
   renderer.setTheme(state.theme);
   renderer.setStyle(state.style);
   renderer.setOptions({ flourColor: state.flourColor, lineWidth: state.lineWidth, pulliDots: state.pulli });
-  els.canvasContainer.style.aspectRatio = `${w} / ${h}`;
   renderer.onChalkLoad = () => {
     if (state.rawPaths.length || renderer.lastProgress >= 0) {
       renderer.drawFrame(renderer.lastProgress >= 0 ? renderer.lastProgress : 1);
@@ -239,11 +242,26 @@ function createRenderer() {
   };
 }
 
+function showSourceInStage() {
+  if (!sourceImageData) return;
+  const ctx = els.renderCanvas.getContext('2d');
+  const W = els.renderCanvas.width;
+  const H = els.renderCanvas.height;
+  ctx.fillStyle = '#080a0e';
+  ctx.fillRect(0, 0, W, H);
+  const iw = sourceImageData.width;
+  const ih = sourceImageData.height;
+  const scale = Math.min(W / iw, H / ih) * 0.9;
+  const w = iw * scale;
+  const h = ih * scale;
+  ctx.drawImage(els.sourceCanvas, (W - w) / 2, (H - h) / 2, w, h);
+}
+
 function applyAspect() {
   const [w, h] = ASPECT_PRESETS[state.aspect] || ASPECT_PRESETS['9:16'];
   renderer.resize(w, h);
-  els.canvasContainer.style.aspectRatio = `${w} / ${h}`;
   if (state.rawPaths.length) renderer.setSource(state.rawPaths, state.imageW, state.imageH);
+  else showSourceInStage();
 }
 
 function refreshAll() {
@@ -300,7 +318,6 @@ function loadImageUrl(url, revoke = false) {
     srcCtx.drawImage(img, 0, 0, w, h);
 
     sourceImageData = srcCtx.getImageData(0, 0, w, h);
-    els.previewBox.classList.add('has-image');
     els.emptyPlaceholder.classList.add('hidden');
     els.processBtn.disabled = false;
     els.playBtn.disabled = true;
@@ -309,6 +326,7 @@ function loadImageUrl(url, revoke = false) {
     state.imageW = 0;
     state.imageH = 0;
     renderer.setSource([], 0, 0);
+    showSourceInStage();
     els.exportBanner.classList.add('hidden');
     setStatus('statusLoaded', { w, h }, 'active');
   };
@@ -407,7 +425,7 @@ els.processBtn.addEventListener('click', () => {
     els.progressFill.style.width = '100%';
     els.timeElapsed.textContent = formatTime(state.duration);
     els.timeTotal.textContent = formatTime(state.duration);
-    switchTab('studioView');
+    switchSection('sectionLook');
   }, 30);
 });
 
@@ -808,8 +826,10 @@ document.querySelectorAll('.lang-btn').forEach(btn => {
   });
 });
 
-els.tabInput.addEventListener('click', () => switchTab('inputView'));
-els.tabStudio.addEventListener('click', () => switchTab('studioView'));
+els.stripBar.addEventListener('click', event => {
+  const btn = event.target.closest('.strip-btn');
+  if (btn) switchSection(btn.dataset.section);
+});
 
 els.fileInput.addEventListener('change', event => handleFile(event.target.files[0]));
 els.cameraInput.addEventListener('change', event => handleFile(event.target.files[0]));
