@@ -4,6 +4,7 @@ import { translate as t } from './i18n.js';
 import { binarize, tracePaths } from './trace.js';
 import { KolamRenderer } from './render.js';
 import { exportVideo, saveBlob, hasAndroidBridge } from './export.js';
+import { extractColorKolam } from './color.js';
 
 const $ = id => document.getElementById(id);
 
@@ -53,7 +54,16 @@ const els = {
   stripBar: $('stripBar'),
   panel: $('panel'),
   updateBtn: $('updateBtn'),
-  versionLabel: $('versionLabel')
+  versionLabel: $('versionLabel'),
+
+  menuBtn: $('menuBtn'),
+  drawer: $('drawer'),
+  drawerBackdrop: $('drawerBackdrop'),
+  drawerClose: $('drawerClose'),
+  modeLine: $('modeLine'),
+  modeColor: $('modeColor'),
+  stripLook: $('stripLook'),
+  traceSettingsCard: $('traceSettingsCard')
 };
 
 const srcCtx = els.sourceCanvas.getContext('2d', { willReadFrequently: true });
@@ -86,6 +96,8 @@ const state = {
   lineWidth: 5,
   pulli: true,
   resolution: 1080,
+  mode: 'line',
+  colorResult: null,
   rawPaths: [],
   imageW: 0,
   imageH: 0
@@ -114,7 +126,7 @@ function loadSettings() {
       return;
     }
     const saved = JSON.parse(raw);
-    const allowed = ['lang', 'theme', 'style', 'duration', 'aspect', 'flourColor', 'lineWidth', 'pulli', 'resolution'];
+    const allowed = ['lang', 'theme', 'style', 'duration', 'aspect', 'flourColor', 'lineWidth', 'pulli', 'resolution', 'mode'];
     for (const key of allowed) {
       if (saved[key] !== undefined) state[key] = saved[key];
     }
@@ -127,6 +139,7 @@ function loadSettings() {
   if (!['textured', 'smooth', 'double'].includes(state.style)) state.style = 'textured';
   if (!['brown_rice', 'black_rice', 'notebook_pen', 'white_paper'].includes(state.theme)) state.theme = 'brown_rice';
   if (![540, 1080, 1440, 2160].includes(Number(state.resolution))) state.resolution = 1080;
+  if (state.mode !== 'color') state.mode = 'line';
 }
 
 function saveSettings() {
@@ -142,7 +155,8 @@ function saveSettings() {
         flourColor: state.flourColor,
         lineWidth: state.lineWidth,
         pulli: state.pulli,
-        resolution: state.resolution
+        resolution: state.resolution,
+        mode: state.mode
       })
     );
   } catch {
@@ -295,6 +309,11 @@ function showSourceInStage() {
 function applyAspect() {
   const [w, h] = ASPECT_PRESETS[state.aspect] || ASPECT_PRESETS['9:16'];
   renderer.resize(w, h);
+  if (state.mode === 'color' && state.colorResult) {
+    prepareColorStage();
+    drawColorStage(1);
+    return;
+  }
   if (state.rawPaths.length) renderer.setSource(state.rawPaths, state.imageW, state.imageH);
   else showSourceInStage();
 }
@@ -307,7 +326,8 @@ function refreshAll() {
   applyAspect();
   els.timeTotal.textContent = formatTime(state.duration);
   syncControls();
-  if (state.rawPaths.length) renderer.drawFrame(1);
+  if (state.mode === 'color' && state.colorResult) drawColorStage(1);
+  else if (state.rawPaths.length) renderer.drawFrame(1);
   saveSettings();
 }
 
@@ -435,6 +455,10 @@ function traceCurrentImage({ auto = false, play = false } = {}) {
 
   setTimeout(() => {
     try {
+      if (state.mode === 'color') {
+        traceColorImage();
+        return;
+      }
       const { binary, width, height } = binarize(
         sourceImageData,
         parseInt(els.threshold.value, 10),
@@ -521,7 +545,8 @@ function startPreview() {
   function step(now) {
     try {
       const progress = Math.min(1, (now - startTime) / durationMs);
-      renderer.drawFrame(progress);
+      if (state.mode === 'color' && state.colorResult) drawColorStage(progress);
+      else renderer.drawFrame(progress);
       els.progressFill.style.width = `${(progress * 100).toFixed(1)}%`;
       els.timeElapsed.textContent = formatTime(progress * state.duration);
 
@@ -572,6 +597,20 @@ function createExportRenderer() {
   canvas.height = height;
 
   const exportRenderer = new KolamRenderer(canvas);
+  if (state.mode === 'color' && state.colorResult) {
+    exportRenderer.setTheme('white_paper');
+    exportRenderer.setStyle('smooth');
+    exportRenderer.setOptions({ pulliDots: false, flourColor: '', lineWidth: 0 });
+    exportRenderer.setSource(state.rawPaths, state.imageW, state.imageH);
+    exportRenderer.chalk = renderer.chalk;
+    const regions = scaleRegions(state.colorResult.regions, state.imageW, state.imageH, width, height);
+    return {
+      W: exportRenderer.W,
+      H: exportRenderer.H,
+      resetArt: () => exportRenderer.resetArt(),
+      drawFrame: (progress, ctx) => drawColorStage(progress, exportRenderer, regions, ctx || exportRenderer.ctx)
+    };
+  }
   exportRenderer.setTheme(state.theme);
   exportRenderer.setStyle(state.style);
   exportRenderer.setOptions({ flourColor: state.flourColor, lineWidth: state.lineWidth, pulliDots: state.pulli });
@@ -947,6 +986,121 @@ function registerServiceWorker() {
   });
 }
 
+/* ---------------- Colour kolam ---------------- */
+
+const OUTLINE_SHARE = 0.45;
+
+function scaleRegions(regions, imageW, imageH, W, H) {
+  const padding = Math.round(Math.min(W, H) * 0.1);
+  const availW = Math.max(1, W - padding * 2);
+  const availH = Math.max(1, H - padding * 2);
+  const scale = Math.min(availW / Math.max(1, imageW), availH / Math.max(1, imageH));
+  const offsetX = (W - imageW * scale) / 2;
+  const offsetY = (H - imageH * scale) / 2;
+  return regions.map(region => ({
+    color: region.color,
+    area: region.area,
+    points: region.points.map(p => ({ x: p.x * scale + offsetX, y: p.y * scale + offsetY }))
+  }));
+}
+
+function drawRegionFills(ctx, regions, totalArea, progress) {
+  let acc = 0;
+  for (const region of regions) {
+    const share = region.area / totalArea;
+    const start = acc;
+    acc += share;
+    const local = (progress - start) / share;
+    if (local <= 0) continue;
+    ctx.globalAlpha = Math.min(1, local * 3);
+    ctx.fillStyle = region.color;
+    ctx.beginPath();
+    region.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawColorStage(progress, base = renderer, regions = null, ctx = null) {
+  const p = Math.max(0, Math.min(1, progress));
+  const target = ctx || base.ctx;
+  base.drawFrame(Math.min(1, p / OUTLINE_SHARE), target);
+  if (p <= OUTLINE_SHARE) return;
+  const scaled = regions || scaleRegions(state.colorResult.regions, state.imageW, state.imageH, base.W, base.H);
+  const totalArea = scaled.reduce((sum, r) => sum + r.area, 0) || 1;
+  drawRegionFills(target, scaled, totalArea, (p - OUTLINE_SHARE) / (1 - OUTLINE_SHARE));
+}
+
+function prepareColorStage() {
+  renderer.setTheme('white_paper');
+  renderer.setStyle('smooth');
+  renderer.setOptions({ pulliDots: false, flourColor: '', lineWidth: 0 });
+  renderer.setSource(state.rawPaths, state.imageW, state.imageH);
+}
+
+function traceColorImage() {
+  const result = extractColorKolam(sourceImageData);
+  if (!result || !result.regions.length) {
+    state.rawPaths = [];
+    state.colorResult = null;
+    renderer.setSource([], 0, 0);
+    showSourceInStage();
+    els.playBtn.disabled = true;
+    els.recordBtn.disabled = true;
+    setStatus('statusNoPaths');
+    return;
+  }
+  state.colorResult = result;
+  state.rawPaths = result.outlinePaths;
+  state.imageW = sourceImageData.width;
+  state.imageH = sourceImageData.height;
+  prepareColorStage();
+  drawColorStage(1);
+  setStatus('statusPathsReady', { n: result.regions.length }, 'active');
+  els.playBtn.disabled = false;
+  els.recordBtn.disabled = false;
+  els.progressFill.style.width = '100%';
+  els.timeElapsed.textContent = formatTime(state.duration);
+  els.timeTotal.textContent = formatTime(state.duration);
+}
+
+/* ---------------- Side menu ---------------- */
+
+function setDrawer(open) {
+  els.drawer.classList.toggle('open', open);
+  els.drawerBackdrop.classList.toggle('hidden', !open);
+  els.drawer.setAttribute('aria-hidden', String(!open));
+  els.menuBtn.setAttribute('aria-expanded', String(open));
+}
+
+function applyMode(mode, options = {}) {
+  state.mode = mode;
+  const colorMode = mode === 'color';
+  els.modeLine.classList.toggle('active', !colorMode);
+  els.modeColor.classList.toggle('active', colorMode);
+  els.stripLook.classList.toggle('hidden', colorMode);
+  els.traceSettingsCard.classList.toggle('hidden', colorMode);
+  els.processBtn.classList.toggle('hidden', colorMode);
+  if (colorMode && document.querySelector('.panel-section.active')?.id === 'sectionLook') {
+    switchSection('sectionSource');
+  }
+  saveSettings();
+  if (options.retrace !== false && sourceImageData) traceCurrentImage({ auto: true });
+}
+
+els.menuBtn.addEventListener('click', () => setDrawer(true));
+els.drawerClose.addEventListener('click', () => setDrawer(false));
+els.drawerBackdrop.addEventListener('click', () => setDrawer(false));
+els.modeLine.addEventListener('click', () => {
+  applyMode('line');
+  setDrawer(false);
+});
+els.modeColor.addEventListener('click', () => {
+  applyMode('color');
+  setDrawer(false);
+});
+
 /* ---------------- Init ---------------- */
 
 function init() {
@@ -955,6 +1109,7 @@ function init() {
   applyLanguage(state.lang);
   renderSamples();
   syncControls();
+  applyMode(state.mode, { retrace: false });
   els.timeTotal.textContent = formatTime(state.duration);
   setStatus('statusChoose');
   updateRecordLabel();

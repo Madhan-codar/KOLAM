@@ -63,6 +63,11 @@ export const I18N = {
     aspectRatio: 'Aspect Ratio',
     duration: 'Duration',
     resolution: 'Resolution',
+    modeLabel: 'Kolam Type',
+    modeLine: 'Line Kolam',
+    modeLineSub: 'Trace the outlines and draw with rice flour',
+    modeColor: 'Color Kolam',
+    modeColorSub: 'Trace, then fill with the colours of your image',
 
     flourColor: 'Flour Colour',
     colorWhite: 'White rice',
@@ -155,6 +160,11 @@ export const I18N = {
     aspectRatio: 'திரை விகிதம்',
     duration: 'நேரம்',
     resolution: 'தெளிவுத்திறன்',
+    modeLabel: 'கோலம் வகை',
+    modeLine: 'கோட்டுக் கோலம்',
+    modeLineSub: 'வரையறைகளை வரைந்து அரிசி மாவால் வரையும்',
+    modeColor: 'வண்ணக் கோலம்',
+    modeColorSub: 'வரைந்த பின் படத்தின் நிறங்களால் நிரப்பும்',
 
     flourColor: 'மாவு நிறம்',
     colorWhite: 'வெள்ளை அரிசி',
