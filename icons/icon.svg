@@ -1,24 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Kolam Studio">
-  <rect width="512" height="512" fill="#0d0f14"/>
-  <g fill="#00e5ff" opacity="0.22">
-    <circle cx="73" cy="73" r="4"/><circle cx="146" cy="73" r="4"/><circle cx="219" cy="73" r="4"/>
-    <circle cx="292" cy="73" r="4"/><circle cx="366" cy="73" r="4"/><circle cx="439" cy="73" r="4"/>
-    <circle cx="73" cy="146" r="4"/><circle cx="146" cy="146" r="4"/><circle cx="219" cy="146" r="4"/>
-    <circle cx="292" cy="146" r="4"/><circle cx="366" cy="146" r="4"/><circle cx="439" cy="146" r="4"/>
-    <circle cx="73" cy="219" r="4"/><circle cx="146" cy="219" r="4"/><circle cx="219" cy="219" r="4"/>
-    <circle cx="292" cy="219" r="4"/><circle cx="366" cy="219" r="4"/><circle cx="439" cy="219" r="4"/>
-    <circle cx="73" cy="292" r="4"/><circle cx="146" cy="292" r="4"/><circle cx="219" cy="292" r="4"/>
-    <circle cx="292" cy="292" r="4"/><circle cx="366" cy="292" r="4"/><circle cx="439" cy="292" r="4"/>
-    <circle cx="73" cy="366" r="4"/><circle cx="146" cy="366" r="4"/><circle cx="219" cy="366" r="4"/>
-    <circle cx="292" cy="366" r="4"/><circle cx="366" cy="366" r="4"/><circle cx="439" cy="366" r="4"/>
-    <circle cx="73" cy="439" r="4"/><circle cx="146" cy="439" r="4"/><circle cx="219" cy="439" r="4"/>
-    <circle cx="292" cy="439" r="4"/><circle cx="366" cy="439" r="4"/><circle cx="439" cy="439" r="4"/>
+  <rect width="512" height="512" fill="#8e3524"/>
+  <g fill="none" stroke="#fdfbf7" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+    <polygon points="256,71 441,256 256,441 71,256"/>
+    <polygon points="256,130 382,256 256,382 130,256"/>
+    <polygon points="256,188 324,256 256,324 188,256"/>
+    <polygon points="256,71 387,125 441,256 387,387 256,441 125,387 71,256 125,125"/>
+    <circle cx="256" cy="71" r="37"/>
+    <circle cx="387" cy="125" r="37"/>
+    <circle cx="441" cy="256" r="37"/>
+    <circle cx="387" cy="387" r="37"/>
+    <circle cx="256" cy="441" r="37"/>
+    <circle cx="125" cy="387" r="37"/>
+    <circle cx="71" cy="256" r="37"/>
+    <circle cx="125" cy="125" r="37"/>
   </g>
-  <g fill="none" stroke="#00e5ff" stroke-width="10" stroke-linecap="round">
-    <circle cx="184" cy="184" r="104"/>
-    <circle cx="328" cy="184" r="104"/>
-    <circle cx="184" cy="328" r="104"/>
-    <circle cx="328" cy="328" r="104"/>
+  <g fill="#fdfbf7">
+    <circle cx="256" cy="71" r="11"/><circle cx="387" cy="125" r="11"/>
+    <circle cx="441" cy="256" r="11"/><circle cx="387" cy="387" r="11"/>
+    <circle cx="256" cy="441" r="11"/><circle cx="125" cy="387" r="11"/>
+    <circle cx="71" cy="256" r="11"/><circle cx="125" cy="125" r="11"/>
+    <circle cx="256" cy="176" r="11"/><circle cx="336" cy="256" r="11"/>
+    <circle cx="256" cy="336" r="11"/><circle cx="176" cy="256" r="11"/>
+    <circle cx="216" cy="216" r="11"/><circle cx="296" cy="216" r="11"/>
+    <circle cx="216" cy="296" r="11"/><circle cx="296" cy="296" r="11"/>
+    <circle cx="256" cy="256" r="11"/>
   </g>
-  <circle cx="256" cy="256" r="14" fill="#00e5ff"/>
 </svg>

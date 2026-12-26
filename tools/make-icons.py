@@ -8,8 +8,8 @@ import os
 import struct
 import zlib
 
-BG = (13, 15, 20)
-CYAN = (0, 229, 255)
+BG = (142, 53, 36)
+WHITE = (253, 251, 247)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ICON_DIR = os.path.join(HERE, '..', 'icons')
@@ -48,27 +48,59 @@ def draw_ring(buf, size, cx, cy, radius, thickness, color, samples=360):
         stamp_disc(buf, size, cx + math.cos(angle) * radius, cy + math.sin(angle) * radius, thickness / 2, color)
 
 
+def draw_polyline(buf, size, points, thickness, color, closed=False):
+    pts = list(points)
+    if closed:
+        pts.append(pts[0])
+    radius = thickness / 2
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+        length = math.hypot(x2 - x1, y2 - y1)
+        steps = max(1, int(length / 2))
+        for s in range(steps + 1):
+            t = s / steps
+            stamp_disc(buf, size, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, radius, color)
+
+
 def draw_icon(size):
     buf = new_canvas(size)
     scale = size / 512.0
+    cx = cy = 256.0
 
-    # pulli dot grid
-    spacing = 73 * scale
-    dot = 4 * scale
-    for gy in range(1, 7):
-        for gx in range(1, 7):
-            stamp_disc(buf, size, gx * spacing, gy * spacing, dot, CYAN, 0.22)
+    def P(x, y):
+        return (x * scale, y * scale)
 
-    # four petal loops
-    center = size / 2
-    offset = 72 * scale
-    radius = 104 * scale
-    thickness = 10 * scale
-    for dx, dy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
-        draw_ring(buf, size, center + dx * offset, center + dy * offset, radius, thickness, CYAN)
+    thickness = 13 * scale
 
-    # centre dot
-    stamp_disc(buf, size, center, center, 14 * scale, CYAN)
+    # Diamond lattice (outer and inner rotated squares)
+    for radius in (185, 126, 68):
+        diamond = [P(cx, cy - radius), P(cx + radius, cy), P(cx, cy + radius), P(cx - radius, cy)]
+        draw_polyline(buf, size, diamond, thickness, WHITE, closed=True)
+
+    # Petal loops at the eight compass points on the outer diamond
+    petal_radius = 185.0
+    petal_loop = 37 * scale
+    petals = []
+    for k in range(8):
+        angle = math.radians(45 * k - 90)
+        px = cx + petal_radius * math.cos(angle)
+        py = cy + petal_radius * math.sin(angle)
+        petals.append((px, py))
+        draw_ring(buf, size, px * scale, py * scale, petal_loop, thickness, WHITE)
+
+    # Octagon connecting neighbouring petal centres (woven edge)
+    draw_polyline(buf, size, [P(x, y) for x, y in petals], thickness, WHITE, closed=True)
+
+    # Pulli dots: inside every petal loop, plus the inner diamond cells
+    dot_r = 11 * scale
+    for px, py in petals:
+        stamp_disc(buf, size, px * scale, py * scale, dot_r, WHITE)
+    for dx, dy in (
+        (0, -80), (80, 0), (0, 80), (-80, 0),
+        (-40, -40), (40, -40), (-40, 40), (40, 40),
+        (0, 0),
+    ):
+        stamp_disc(buf, size, (cx + dx) * scale, (cy + dy) * scale, dot_r, WHITE)
+
     return buf
 
 
