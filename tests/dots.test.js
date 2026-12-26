@@ -53,11 +53,14 @@ test('detectDots finds a regular pulli grid', () => {
   assert.ok(detected.spacing > 40 && detected.spacing < 80);
 });
 
-test('extractDotKolam returns dots and a continuous line', () => {
+test('extractDotKolam returns dots and traced line strokes', () => {
   const result = extractDotKolam(makePulliImage());
   assert.ok(result);
   assert.equal(result.dots.length, 16);
-  assert.ok(result.line.length > 50);
-  const pathLen = traceKolamLine(makePulliImage(), result.dots, result.spacing);
-  assert.ok(pathLen.length > 50);
+  assert.ok(Array.isArray(result.strokes) && result.strokes.length >= 1);
+  const totalPoints = result.strokes.reduce((sum, stroke) => sum + stroke.length, 0);
+  assert.ok(totalPoints > 50);
+  const strokes = traceKolamLine(makePulliImage(), result.dots, result.spacing);
+  assert.ok(strokes.length >= 1);
+  assert.ok(strokes.reduce((sum, stroke) => sum + stroke.length, 0) > 50);
 });

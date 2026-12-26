@@ -169,7 +169,7 @@ function saveSettings() {
 
 /* ---------------- Error reporting ---------------- */
 
-const WEB_VERSION = '2.0.8';
+const WEB_VERSION = '2.0.9';
 
 function reportError(err) {
   const message = (err && (err.message || (err.reason && err.reason.message))) || String(err);
@@ -1106,7 +1106,7 @@ function scaleDotLayout(result, imageW, imageH, W, H) {
   return {
     dots: result.dots.map(d => ({ x: d.x * scale + offsetX, y: d.y * scale + offsetY })),
     radius: Math.max(2, result.dotRadius * scale),
-    line: result.line.map(p => ({ x: p.x * scale + offsetX, y: p.y * scale + offsetY })),
+    strokes: result.strokes.map(stroke => stroke.map(p => ({ x: p.x * scale + offsetX, y: p.y * scale + offsetY }))),
     lineWidth: Math.max(2, 3.5 * scale)
   };
 }
@@ -1128,45 +1128,63 @@ function drawDotStage(progress, base = renderer, layout = null, ctx = null) {
     target.fill();
   }
 
-  // 2. draw the single continuous line around the dots
+  // 2. draw the traced kolam line around the dots, stroke by stroke.
+  // Segments were ordered by nearest-endpoint traversal, so consecutive
+  // strokes meet at junctions and the pen follows one continuous path.
   const lineProgress = p <= DOT_SHARE ? 0 : (p - DOT_SHARE) / (1 - DOT_SHARE);
-  const line = data.line;
-  if (lineProgress > 0 && line.length > 1) {
-    let total = 0;
-    for (let i = 1; i < line.length; i++) {
-      total += Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y);
-    }
-    const goal = total * Math.min(1, lineProgress);
+  const strokes = data.strokes || [];
+  if (lineProgress > 0 && strokes.length) {
+    const strokeLengths = strokes.map(stroke => {
+      let length = 0;
+      for (let i = 1; i < stroke.length; i++) {
+        length += Math.hypot(stroke[i].x - stroke[i - 1].x, stroke[i].y - stroke[i - 1].y);
+      }
+      return length;
+    });
+    const total = strokeLengths.reduce((sum, len) => sum + len, 0);
+    let goal = total * Math.min(1, lineProgress);
     let drawn = 0;
+
     target.strokeStyle = '#fdfbf7';
     target.lineWidth = data.lineWidth;
     target.lineCap = 'round';
     target.lineJoin = 'round';
-    target.beginPath();
-    target.moveTo(line[0].x, line[0].y);
-    base.penX = line[0].x;
-    base.penY = line[0].y;
 
-    for (let i = 1; i < line.length; i++) {
-      const a = line[i - 1];
-      const b = line[i];
-      const d = Math.hypot(b.x - a.x, b.y - a.y);
-      if (drawn + d <= goal) {
-        target.lineTo(b.x, b.y);
-        drawn += d;
-        base.penX = b.x;
-        base.penY = b.y;
-      } else {
-        const t = d > 0 ? (goal - drawn) / d : 0;
-        const x = a.x + (b.x - a.x) * t;
-        const y = a.y + (b.y - a.y) * t;
-        target.lineTo(x, y);
-        base.penX = x;
-        base.penY = y;
-        break;
+    for (let s = 0; s < strokes.length && goal > 0; s++) {
+      const stroke = strokes[s];
+      if (stroke.length < 2) continue;
+      const budget = Math.min(goal, strokeLengths[s]);
+      let travelled = 0;
+
+      target.beginPath();
+      target.moveTo(stroke[0].x, stroke[0].y);
+      base.penX = stroke[0].x;
+      base.penY = stroke[0].y;
+
+      for (let i = 1; i < stroke.length; i++) {
+        const a = stroke[i - 1];
+        const b = stroke[i];
+        const d = Math.hypot(b.x - a.x, b.y - a.y);
+        if (travelled + d <= budget) {
+          target.lineTo(b.x, b.y);
+          travelled += d;
+          base.penX = b.x;
+          base.penY = b.y;
+        } else {
+          const t = d > 0 ? Math.max(0, (budget - travelled) / d) : 0;
+          const x = a.x + (b.x - a.x) * t;
+          const y = a.y + (b.y - a.y) * t;
+          target.lineTo(x, y);
+          base.penX = x;
+          base.penY = y;
+          break;
+        }
       }
+      target.stroke();
+      drawn += budget;
+      goal -= budget;
     }
-    target.stroke();
+
     if (p < 1 && base.chalk && base.chalk.complete) base._drawChalk(target, p);
   }
 }
@@ -1191,7 +1209,7 @@ function traceDotImage() {
     return;
   }
   state.dotResult = result;
-  state.rawPaths = [result.line];
+  state.rawPaths = result.strokes;
   state.imageW = sourceImageData.width;
   state.imageH = sourceImageData.height;
   prepareDotStage();

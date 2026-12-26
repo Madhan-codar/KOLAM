@@ -262,7 +262,7 @@ function traceCenterlines(mask, width, height, maxThickness) {
 
     for (let i = 0; i < n; i++) {
       const p = contour[i];
-      const prev = contour[(i - 4 + n) % n];
+      const prev = contour[(((i - 4) % n) + n) % n];
       const next = contour[(i + 4) % n];
 
       let tx = next.x - prev.x;
