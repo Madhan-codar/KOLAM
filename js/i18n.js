@@ -68,6 +68,8 @@ export const I18N = {
     modeLineSub: 'Trace the outlines and draw with rice flour',
     modeColor: 'Color Kolam',
     modeColorSub: 'Trace, then fill with the colours of your image',
+    modeDot: 'Dot Kolam',
+    modeDotSub: 'Place the pulli dots first, then one unbroken line around them',
 
     flourColor: 'Flour Colour',
     colorWhite: 'White rice',
@@ -161,10 +163,12 @@ export const I18N = {
     duration: 'நேரம்',
     resolution: 'தெளிவுத்திறன்',
     modeLabel: 'கோலம் வகை',
-    modeLine: 'கோட்டுக் கோலம்',
+    modeLine: 'கோடு கோலம்',
     modeLineSub: 'வரையறைகளை வரைந்து அரிசி மாவால் வரையும்',
-    modeColor: 'வண்ணக் கோலம்',
+    modeColor: 'கலர் கோலம்',
     modeColorSub: 'வரைந்த பின் படத்தின் நிறங்களால் நிரப்பும்',
+    modeDot: 'புள்ளி கோலம்',
+    modeDotSub: 'முதலில் புள்ளிகளை வைத்து பின் ஒரே தொடர்கோட்டால் சுற்றி வரையும்',
 
     flourColor: 'மாவு நிறம்',
     colorWhite: 'வெள்ளை அரிசி',

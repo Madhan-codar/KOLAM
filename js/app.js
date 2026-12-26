@@ -5,6 +5,7 @@ import { binarize, tracePaths } from './trace.js';
 import { KolamRenderer } from './render.js';
 import { exportVideo, saveBlob, hasAndroidBridge } from './export.js';
 import { extractColorKolam } from './color.js';
+import { extractDotKolam } from './dots.js';
 
 const $ = id => document.getElementById(id);
 
@@ -62,6 +63,7 @@ const els = {
   drawerClose: $('drawerClose'),
   modeLine: $('modeLine'),
   modeColor: $('modeColor'),
+  modeDot: $('modeDot'),
   stripLook: $('stripLook'),
   traceSettingsCard: $('traceSettingsCard')
 };
@@ -98,6 +100,7 @@ const state = {
   resolution: 1080,
   mode: 'line',
   colorResult: null,
+  dotResult: null,
   rawPaths: [],
   imageW: 0,
   imageH: 0
@@ -139,7 +142,7 @@ function loadSettings() {
   if (!['textured', 'smooth', 'double'].includes(state.style)) state.style = 'textured';
   if (!['brown_rice', 'black_rice', 'notebook_pen', 'white_paper'].includes(state.theme)) state.theme = 'brown_rice';
   if (![540, 1080, 1440, 2160].includes(Number(state.resolution))) state.resolution = 1080;
-  if (state.mode !== 'color') state.mode = 'line';
+  if (!['line', 'color', 'dot'].includes(state.mode)) state.mode = 'line';
 }
 
 function saveSettings() {
@@ -166,7 +169,7 @@ function saveSettings() {
 
 /* ---------------- Error reporting ---------------- */
 
-const WEB_VERSION = '2.0.6';
+const WEB_VERSION = '2.0.8';
 
 function reportError(err) {
   const message = (err && (err.message || (err.reason && err.reason.message))) || String(err);
@@ -314,6 +317,11 @@ function applyAspect() {
     drawColorStage(1);
     return;
   }
+  if (state.mode === 'dot' && state.dotResult) {
+    prepareDotStage();
+    drawDotStage(1);
+    return;
+  }
   if (state.rawPaths.length) renderer.setSource(state.rawPaths, state.imageW, state.imageH);
   else showSourceInStage();
 }
@@ -327,6 +335,7 @@ function refreshAll() {
   els.timeTotal.textContent = formatTime(state.duration);
   syncControls();
   if (state.mode === 'color' && state.colorResult) drawColorStage(1);
+  else if (state.mode === 'dot' && state.dotResult) drawDotStage(1);
   else if (state.rawPaths.length) renderer.drawFrame(1);
   saveSettings();
 }
@@ -459,6 +468,10 @@ function traceCurrentImage({ auto = false, play = false } = {}) {
         traceColorImage();
         return;
       }
+      if (state.mode === 'dot') {
+        traceDotImage();
+        return;
+      }
       const { binary, width, height } = binarize(
         sourceImageData,
         parseInt(els.threshold.value, 10),
@@ -546,6 +559,7 @@ function startPreview() {
     try {
       const progress = Math.min(1, (now - startTime) / durationMs);
       if (state.mode === 'color' && state.colorResult) drawColorStage(progress);
+      else if (state.mode === 'dot' && state.dotResult) drawDotStage(progress);
       else renderer.drawFrame(progress);
       els.progressFill.style.width = `${(progress * 100).toFixed(1)}%`;
       els.timeElapsed.textContent = formatTime(progress * state.duration);
@@ -609,6 +623,19 @@ function createExportRenderer() {
       H: exportRenderer.H,
       resetArt: () => exportRenderer.resetArt(),
       drawFrame: (progress, ctx) => drawColorStage(progress, exportRenderer, regions, ctx || exportRenderer.ctx)
+    };
+  }
+  if (state.mode === 'dot' && state.dotResult) {
+    exportRenderer.setTheme('brown_rice');
+    exportRenderer.setStyle('smooth');
+    exportRenderer.setOptions({ pulliDots: false, flourColor: '', lineWidth: 0 });
+    exportRenderer.chalk = renderer.chalk;
+    const layout = scaleDotLayout(state.dotResult, state.imageW, state.imageH, width, height);
+    return {
+      W: exportRenderer.W,
+      H: exportRenderer.H,
+      resetArt: () => exportRenderer.resetArt(),
+      drawFrame: (progress, ctx) => drawDotStage(progress, exportRenderer, layout, ctx || exportRenderer.ctx)
     };
   }
   exportRenderer.setTheme(state.theme);
@@ -1065,6 +1092,118 @@ function traceColorImage() {
   els.timeTotal.textContent = formatTime(state.duration);
 }
 
+/* ---------------- Dot (pulli) kolam ---------------- */
+
+const DOT_SHARE = 0.2;
+
+function scaleDotLayout(result, imageW, imageH, W, H) {
+  const padding = Math.round(Math.min(W, H) * 0.1);
+  const availW = Math.max(1, W - padding * 2);
+  const availH = Math.max(1, H - padding * 2);
+  const scale = Math.min(availW / Math.max(1, imageW), availH / Math.max(1, imageH));
+  const offsetX = (W - imageW * scale) / 2;
+  const offsetY = (H - imageH * scale) / 2;
+  return {
+    dots: result.dots.map(d => ({ x: d.x * scale + offsetX, y: d.y * scale + offsetY })),
+    radius: Math.max(2, result.dotRadius * scale),
+    line: result.line.map(p => ({ x: p.x * scale + offsetX, y: p.y * scale + offsetY })),
+    lineWidth: Math.max(2, 3.5 * scale)
+  };
+}
+
+function drawDotStage(progress, base = renderer, layout = null, ctx = null) {
+  const p = Math.max(0, Math.min(1, progress));
+  const target = ctx || base.ctx;
+  const data = layout || scaleDotLayout(state.dotResult, state.imageW, state.imageH, base.W, base.H);
+
+  base.drawFrame(0, target); // background only
+
+  // 1. place the pulli dots first
+  const dotCount = Math.min(data.dots.length, Math.floor((p / DOT_SHARE) * data.dots.length) + (p >= DOT_SHARE ? 0 : 0));
+  target.fillStyle = '#fdfbf7';
+  for (let i = 0; i < dotCount; i++) {
+    const d = data.dots[i];
+    target.beginPath();
+    target.arc(d.x, d.y, data.radius, 0, Math.PI * 2);
+    target.fill();
+  }
+
+  // 2. draw the single continuous line around the dots
+  const lineProgress = p <= DOT_SHARE ? 0 : (p - DOT_SHARE) / (1 - DOT_SHARE);
+  const line = data.line;
+  if (lineProgress > 0 && line.length > 1) {
+    let total = 0;
+    for (let i = 1; i < line.length; i++) {
+      total += Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y);
+    }
+    const goal = total * Math.min(1, lineProgress);
+    let drawn = 0;
+    target.strokeStyle = '#fdfbf7';
+    target.lineWidth = data.lineWidth;
+    target.lineCap = 'round';
+    target.lineJoin = 'round';
+    target.beginPath();
+    target.moveTo(line[0].x, line[0].y);
+    base.penX = line[0].x;
+    base.penY = line[0].y;
+
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1];
+      const b = line[i];
+      const d = Math.hypot(b.x - a.x, b.y - a.y);
+      if (drawn + d <= goal) {
+        target.lineTo(b.x, b.y);
+        drawn += d;
+        base.penX = b.x;
+        base.penY = b.y;
+      } else {
+        const t = d > 0 ? (goal - drawn) / d : 0;
+        const x = a.x + (b.x - a.x) * t;
+        const y = a.y + (b.y - a.y) * t;
+        target.lineTo(x, y);
+        base.penX = x;
+        base.penY = y;
+        break;
+      }
+    }
+    target.stroke();
+    if (p < 1 && base.chalk && base.chalk.complete) base._drawChalk(target, p);
+  }
+}
+
+function prepareDotStage() {
+  renderer.setTheme('brown_rice');
+  renderer.setStyle('smooth');
+  renderer.setOptions({ pulliDots: false, flourColor: '', lineWidth: 0 });
+  renderer.setSource([], 0, 0);
+}
+
+function traceDotImage() {
+  const result = extractDotKolam(sourceImageData);
+  if (!result) {
+    state.rawPaths = [];
+    state.dotResult = null;
+    renderer.setSource([], 0, 0);
+    showSourceInStage();
+    els.playBtn.disabled = true;
+    els.recordBtn.disabled = true;
+    setStatus('statusNoPaths');
+    return;
+  }
+  state.dotResult = result;
+  state.rawPaths = [result.line];
+  state.imageW = sourceImageData.width;
+  state.imageH = sourceImageData.height;
+  prepareDotStage();
+  drawDotStage(1);
+  setStatus('statusPathsReady', { n: result.dots.length }, 'active');
+  els.playBtn.disabled = false;
+  els.recordBtn.disabled = false;
+  els.progressFill.style.width = '100%';
+  els.timeElapsed.textContent = formatTime(state.duration);
+  els.timeTotal.textContent = formatTime(state.duration);
+}
+
 /* ---------------- Side menu ---------------- */
 
 function setDrawer(open) {
@@ -1076,13 +1215,14 @@ function setDrawer(open) {
 
 function applyMode(mode, options = {}) {
   state.mode = mode;
-  const colorMode = mode === 'color';
-  els.modeLine.classList.toggle('active', !colorMode);
-  els.modeColor.classList.toggle('active', colorMode);
-  els.stripLook.classList.toggle('hidden', colorMode);
-  els.traceSettingsCard.classList.toggle('hidden', colorMode);
-  els.processBtn.classList.toggle('hidden', colorMode);
-  if (colorMode && document.querySelector('.panel-section.active')?.id === 'sectionLook') {
+  const simpleMode = mode !== 'line';
+  els.modeLine.classList.toggle('active', mode === 'line');
+  els.modeColor.classList.toggle('active', mode === 'color');
+  els.modeDot.classList.toggle('active', mode === 'dot');
+  els.stripLook.classList.toggle('hidden', simpleMode);
+  els.traceSettingsCard.classList.toggle('hidden', simpleMode);
+  els.processBtn.classList.toggle('hidden', simpleMode);
+  if (simpleMode && document.querySelector('.panel-section.active')?.id === 'sectionLook') {
     switchSection('sectionSource');
   }
   saveSettings();
@@ -1098,6 +1238,10 @@ els.modeLine.addEventListener('click', () => {
 });
 els.modeColor.addEventListener('click', () => {
   applyMode('color');
+  setDrawer(false);
+});
+els.modeDot.addEventListener('click', () => {
+  applyMode('dot');
   setDrawer(false);
 });
 
