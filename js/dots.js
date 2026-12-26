@@ -1,6 +1,7 @@
 /* Kolam Studio - pulli (dot) detection and continuous kolam line */
 
 import { tracePaths, pathLength } from './trace.js';
+import { skeletonTrail } from './trail.js';
 
 const DOT_MIN_AREA = 3;
 const DOT_MAX_AREA = 260;
@@ -317,7 +318,7 @@ export function detectDots(imageData) {
  * segment. The original geometry is preserved (no invented bridges), which
  * keeps the final drawing matching the uploaded image.
  */
-export function traceKolamLine(imageData, dots, spacing, bounds = null) {
+function traceKolamStrokes(imageData, dots, spacing, bounds = null) {
   const { width, height } = imageData;
   const { mask } = createWhiteMask(imageData);
   if (!dots.length) return [];
@@ -436,6 +437,46 @@ export function traceKolamLine(imageData, dots, spacing, bounds = null) {
   }
 
   return ordered;
+}
+
+/**
+ * Trace the kolam line as one continuous trail where possible.
+ * The skeleton graph is walked with an Eulerian trail (pairing leftover
+ * odd junctions by duplicating the shortest connecting segment), so the
+ * pen draws the whole design in one go after the dots are placed.
+ * Falls back to ordered centreline strokes if the trail cannot be built.
+ */
+export function traceKolamLine(imageData, dots, spacing, bounds = null) {
+  const { width, height } = imageData;
+  const { mask } = createWhiteMask(imageData);
+  if (!dots.length) return [];
+
+  const area = bounds || {
+    minX: Math.min(...dots.map(d => d.x)) - spacing * 2,
+    maxX: Math.max(...dots.map(d => d.x)) + spacing * 2,
+    minY: Math.min(...dots.map(d => d.y)) - spacing * 2,
+    maxY: Math.max(...dots.map(d => d.y)) + spacing * 2
+  };
+  const restricted = Uint8Array.from(mask);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (x < area.minX || x > area.maxX || y < area.minY || y > area.maxY) {
+        restricted[y * width + x] = 0;
+      }
+    }
+  }
+
+  const region = {
+    minX: Math.min(...dots.map(d => d.x)) - spacing * 1.35,
+    maxX: Math.max(...dots.map(d => d.x)) + spacing * 1.35,
+    minY: Math.min(...dots.map(d => d.y)) - spacing * 1.35,
+    maxY: Math.max(...dots.map(d => d.y)) + spacing * 1.35
+  };
+  const trail = skeletonTrail(restricted, width, height, spacing, region);
+  if (trail && trail.length > 10 && pathLength(trail) >= spacing * 2) {
+    return [trail];
+  }
+  return traceKolamStrokes(imageData, dots, spacing, bounds);
 }
 
 /** Full pulli kolam extraction: dots first, then the traced line strokes. */
