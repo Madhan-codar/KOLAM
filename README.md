@@ -1,4 +1,4 @@
-# Kolam Studio
+# Kolam App
 
 Turn any image into an animated **kolam** drawing video - rice flour grains tracing the
 outline, pulli dots on the floor, and a chalk stick following the line. Everything runs
@@ -84,7 +84,7 @@ While the app is open it checks (on launch, every 15 minutes and when resumed)
    `versionName`, a dialog pops up automatically.
 2. Tapping **Update** downloads the release APK with a live progress bar.
 3. When the download finishes, the Android installer opens. On Android 8+ the first
-   update asks you to allow "Install unknown apps" for Kolam Studio.
+   update asks you to allow "Install unknown apps" for Kolam App.
 
 To publish an update:
 

@@ -1,6 +1,6 @@
 {
-  "name": "Kolam Studio",
-  "short_name": "Kolam",
+  "name": "Kolam App",
+  "short_name": "Kolam App",
   "description": "Turn any image into an animated kolam drawing video. Runs fully in your browser.",
   "start_url": "./",
   "scope": "./",

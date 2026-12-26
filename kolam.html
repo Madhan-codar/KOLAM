@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0d0f14">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Kolam Studio</title>
+<title>Kolam App</title>
 <style>
   :root {
     --bg: #0d0f14;
@@ -555,7 +555,7 @@
   <header class="app-header">
     <div class="brand">
       <div class="brand-dot"></div>
-      <span data-i18n="brandPrefix" style="color:var(--text);">Kolam</span> <span data-i18n="brandSuffix">Studio</span>
+      <span data-i18n="brandPrefix" style="color:var(--text);">Kolam</span> <span data-i18n="brandSuffix">App</span>
     </div>
     <div class="header-actions">
       <div class="status-pill" id="statusPill" data-i18n="statusChoose">Choose an image</div>
@@ -778,7 +778,7 @@ const GRAIN_DENSITY = 4;
 const I18N = {
   en: {
     brandPrefix: 'Kolam',
-    brandSuffix: 'Studio',
+    brandSuffix: 'App',
     statusChoose: 'Choose an image',
     statusLoaded: 'Loaded {w}×{h}',
     statusTracing: 'Tracing paths…',
@@ -829,7 +829,7 @@ const I18N = {
   },
   ta: {
     brandPrefix: 'கோலம்',
-    brandSuffix: 'ஸ்டுடியோ',
+    brandSuffix: 'ஆப்',
     statusChoose: 'படத்தைத் தேர்ந்தெடுக்கவும்',
     statusLoaded: 'ஏற்றப்பட்டது {w}×{h}',
     statusTracing: 'கோடுகள் கண்டறியப்படுகின்றன…',
@@ -1435,8 +1435,8 @@ class MiniWebMMuxer {
     const info = this._el([0x15, 0x49, 0xA9, 0x66], this._concat([
       this._el([0x2A, 0xD7, 0xB1], this._uint(1000000)),
       this._el([0x44, 0x89], this._float64(this.durationMs)),
-      this._el([0x4D, 0x80], this._str('KolamStudio')),
-      this._el([0x57, 0x41], this._str('KolamStudio'))
+      this._el([0x4D, 0x80], this._str('KolamApp')),
+      this._el([0x57, 0x41], this._str('KolamApp'))
     ]));
 
     const tracks = this._el([0x16, 0x54, 0xAE, 0x6B], this._el([0xAE], this._concat([

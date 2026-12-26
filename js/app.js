@@ -65,7 +65,11 @@ const els = {
   modeColor: $('modeColor'),
   modeDot: $('modeDot'),
   stripLook: $('stripLook'),
-  traceSettingsCard: $('traceSettingsCard')
+  traceSettingsCard: $('traceSettingsCard'),
+
+  bwPrompt: $('bwPrompt'),
+  copyPromptBtn: $('copyPromptBtn'),
+  copyStatus: $('copyStatus')
 };
 
 const srcCtx = els.sourceCanvas.getContext('2d', { willReadFrequently: true });
@@ -169,7 +173,7 @@ function saveSettings() {
 
 /* ---------------- Error reporting ---------------- */
 
-const WEB_VERSION = '2.0.16';
+const WEB_VERSION = '2.0.17';
 
 function reportError(err) {
   const message = (err && (err.message || (err.reason && err.reason.message))) || String(err);
@@ -215,7 +219,9 @@ function applyLanguage(lang) {
     btn.classList.toggle('active', btn.dataset.lang === lang);
   });
   document.querySelectorAll('[data-i18n]').forEach(el => {
-    el.textContent = t(lang, el.dataset.i18n);
+    const text = t(lang, el.dataset.i18n);
+    if (el.tagName === 'TEXTAREA') el.value = text;
+    else el.textContent = text;
   });
   document.querySelectorAll('[data-i18n-aria]').forEach(el => {
     el.setAttribute('aria-label', t(lang, el.dataset.i18nAria));
@@ -436,9 +442,33 @@ const SAMPLE_DIAMOND = `<svg xmlns="http://www.w3.org/2000/svg" width="400" heig
 <path d="M35 200 C 135 100, 265 100, 365 200 C 265 300, 135 300, 35 200 Z"/>
 </g></svg>`;
 
+const SAMPLE_SIKKU = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+<rect width="400" height="400" fill="#000000"/>
+<g fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+<polygon points="200,40 360,200 200,360 40,200"/>
+<polygon points="200,100 300,200 200,300 100,200"/>
+<polygon points="115,115 285,115 285,285 115,285"/>
+<path d="M200 12 C 218 34, 218 58, 200 76 C 182 58, 182 34, 200 12 Z"/>
+<path d="M200 12 C 218 34, 218 58, 200 76 C 182 58, 182 34, 200 12 Z" transform="rotate(90 200 200)"/>
+<path d="M200 12 C 218 34, 218 58, 200 76 C 182 58, 182 34, 200 12 Z" transform="rotate(180 200 200)"/>
+<path d="M200 12 C 218 34, 218 58, 200 76 C 182 58, 182 34, 200 12 Z" transform="rotate(270 200 200)"/>
+<path d="M200 122 C 224 152, 224 182, 200 202 C 176 182, 176 152, 200 122 Z"/>
+<path d="M200 122 C 224 152, 224 182, 200 202 C 176 182, 176 152, 200 122 Z" transform="rotate(90 200 200)"/>
+<path d="M200 122 C 224 152, 224 182, 200 202 C 176 182, 176 152, 200 122 Z" transform="rotate(180 200 200)"/>
+<path d="M200 122 C 224 152, 224 182, 200 202 C 176 182, 176 152, 200 122 Z" transform="rotate(270 200 200)"/>
+</g>
+<g fill="#ffffff">
+<circle cx="70" cy="70" r="5"/><circle cx="135" cy="70" r="5"/><circle cx="200" cy="70" r="5"/><circle cx="265" cy="70" r="5"/><circle cx="330" cy="70" r="5"/>
+<circle cx="70" cy="135" r="5"/><circle cx="135" cy="135" r="5"/><circle cx="200" cy="135" r="5"/><circle cx="265" cy="135" r="5"/><circle cx="330" cy="135" r="5"/>
+<circle cx="70" cy="200" r="5"/><circle cx="135" cy="200" r="5"/><circle cx="200" cy="200" r="5"/><circle cx="265" cy="200" r="5"/><circle cx="330" cy="200" r="5"/>
+<circle cx="70" cy="265" r="5"/><circle cx="135" cy="265" r="5"/><circle cx="200" cy="265" r="5"/><circle cx="265" cy="265" r="5"/><circle cx="330" cy="265" r="5"/>
+<circle cx="70" cy="330" r="5"/><circle cx="135" cy="330" r="5"/><circle cx="200" cy="330" r="5"/><circle cx="265" cy="330" r="5"/><circle cx="330" cy="330" r="5"/>
+</g></svg>`;
+
 const SAMPLES = [
   { key: 'lotus', labelKey: 'sampleLotus', svg: SAMPLE_LOTUS },
-  { key: 'diamond', labelKey: 'sampleDiamond', svg: SAMPLE_DIAMOND }
+  { key: 'diamond', labelKey: 'sampleDiamond', svg: SAMPLE_DIAMOND },
+  { key: 'sikku', labelKey: 'sampleSikku', svg: SAMPLE_SIKKU }
 ];
 
 function renderSamples() {
@@ -458,6 +488,19 @@ function renderSamples() {
     els.sampleRow.append(btn);
   }
 }
+
+/* ---------------- Black & white prompt helper ---------------- */
+
+els.copyPromptBtn.addEventListener('click', async () => {
+  const text = els.bwPrompt.value;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (_) {
+    els.bwPrompt.select();
+    document.execCommand('copy');
+  }
+  els.copyStatus.textContent = t(state.lang, 'bwCopied');
+});
 
 /* ---------------- Tracing ---------------- */
 
@@ -1298,7 +1341,7 @@ function init() {
   setStatus('statusChoose');
   updateRecordLabel();
   els.versionLabel.textContent =
-    `Kolam Studio · web ${WEB_VERSION}` +
+    `Kolam App · web ${WEB_VERSION}` +
     (hasAndroidBridge() ? ` · app ${window.AndroidBridge.getVersion()}` : '');
   refreshHistory();
   registerServiceWorker();

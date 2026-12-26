@@ -654,6 +654,26 @@ input[type=range] {
   font-size: 0.8rem;
 }
 
+.hint {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.prompt-box {
+  width: 100%;
+  resize: vertical;
+  min-height: 110px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
 .version-label {
   text-align: center;
   font-size: 0.7rem;

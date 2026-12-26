@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Kolam Studio">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Kolam App">
   <rect width="512" height="512" fill="#8e3524"/>
   <g fill="none" stroke="#fdfbf7" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
     <polygon points="256,71 441,256 256,441 71,256"/>

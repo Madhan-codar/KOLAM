@@ -166,7 +166,7 @@ export function detectDots(imageData) {
 
   // Keep the largest connected component of dot-like blobs. Frame marks,
   // logos and reflections are isolated or form much smaller clusters.
-  const linkDistance = spacing * 1.35;
+  const linkDistance = spacing * 2.2;
   const seen = new Uint8Array(candidates.length);
   let largest = [];
   for (let i = 0; i < candidates.length; i++) {
@@ -213,9 +213,24 @@ export function detectDots(imageData) {
 
   // Logo/frame marks often form extra sub-rows or sub-columns very close to
   // a real grid line. Drop axes lines that sit far closer than grid spacing.
-  const xs = pruneAxis(clusterAxis(candidates.map(c => c.x)));
-  const ys = pruneAxis(clusterAxis(candidates.map(c => c.y)));
+  let xs = pruneAxis(clusterAxis(candidates.map(c => c.x)));
+  let ys = pruneAxis(clusterAxis(candidates.map(c => c.y)));
   if (xs.length < 2 || ys.length < 2) return null;
+
+  // Insert missing grid lines where the gap is about two spacings (a whole
+  // row/column of dots merged into the drawn line in the photo).
+  const expandAxis = lines => {
+    const out = [lines[0]];
+    for (let i = 1; i < lines.length; i++) {
+      const gap = lines[i] - lines[i - 1];
+      const steps = Math.max(1, Math.round(gap / spacing));
+      for (let s = 1; s < steps; s++) out.push(lines[i - 1] + (gap * s) / steps);
+      out.push(lines[i]);
+    }
+    return out;
+  };
+  xs = expandAxis(xs);
+  ys = expandAxis(ys);
 
   // Snap every surviving blob to its row/column centre. Using the actual
   // blobs (not an invented full lattice) keeps the dots where the photo has them.
@@ -251,13 +266,34 @@ export function detectDots(imageData) {
     const colsPresent = [...cells.values()].filter(cell => cell.row === row).map(cell => cell.col);
     return colsPresent.length ? { min: Math.min(...colsPresent), max: Math.max(...colsPresent) } : null;
   });
-  for (let row = 1; row < ys.length - 1; row++) {
-    const prev = rowSpans[row - 1];
-    const next = rowSpans[row + 1];
+  const colSpans = xs.map((_, col) => {
+    const rowsPresent = [...cells.values()].filter(cell => cell.col === col).map(cell => cell.row);
+    return rowsPresent.length ? { min: Math.min(...rowsPresent), max: Math.max(...rowsPresent) } : null;
+  });
+  const nearestSpan = (spans, index, dir) => {
+    for (let i = index + dir; i >= 0 && i < spans.length; i += dir) {
+      if (spans[i]) return spans[i];
+    }
+    return null;
+  };
+  for (let row = 0; row < ys.length; row++) {
+    const prev = nearestSpan(rowSpans, row, -1);
+    const next = nearestSpan(rowSpans, row, 1);
     if (!prev || !next) continue;
     const expectedMin = Math.round((prev.min + next.min) / 2);
     const expectedMax = Math.round((prev.max + next.max) / 2);
     for (let col = expectedMin; col <= expectedMax; col++) {
+      const key = `${col},${row}`;
+      if (!cells.has(key)) cells.set(key, { col, row, x: xs[col], y: ys[row] });
+    }
+  }
+  for (let col = 0; col < xs.length; col++) {
+    const prev = nearestSpan(colSpans, col, -1);
+    const next = nearestSpan(colSpans, col, 1);
+    if (!prev || !next) continue;
+    const expectedMin = Math.round((prev.min + next.min) / 2);
+    const expectedMax = Math.round((prev.max + next.max) / 2);
+    for (let row = expectedMin; row <= expectedMax; row++) {
       const key = `${col},${row}`;
       if (!cells.has(key)) cells.set(key, { col, row, x: xs[col], y: ys[row] });
     }

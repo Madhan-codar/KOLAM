@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Kolam">
-<title>Kolam Studio</title>
+<title>Kolam App</title>
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
@@ -81,6 +81,17 @@
 
           <span class="section-label" data-i18n="samples">Samples</span>
           <div class="samples" id="sampleRow"></div>
+        </div>
+
+        <div class="card">
+          <span class="section-label" data-i18n="bwTitle">Make it Black & White</span>
+          <p class="hint" data-i18n="bwHint">Paste this prompt with your colour kolam photo into ChatGPT, then upload the black & white result here. Best for Line and Dot Kolam.</p>
+          <textarea id="bwPrompt" class="prompt-box" rows="6" readonly data-i18n="bwPromptText"></textarea>
+          <button class="btn btn-secondary btn-full" id="copyPromptBtn" type="button">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span data-i18n="copyPrompt">Copy prompt</span>
+          </button>
+          <small class="hint" id="copyStatus" role="status" aria-live="polite"></small>
         </div>
 
         <div class="card" id="traceSettingsCard">
@@ -286,7 +297,7 @@
     <div class="drawer-head">
       <div class="brand">
         <div class="brand-dot"></div>
-        <span data-i18n="brandPrefix" style="color:var(--text);">Kolam</span> <span data-i18n="brandSuffix">Studio</span>
+        <span data-i18n="brandPrefix" style="color:var(--text);">Kolam</span> <span data-i18n="brandSuffix">App</span>
       </div>
       <button class="icon-btn" id="drawerClose" type="button" aria-label="Close">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -325,7 +336,7 @@
 
 <noscript>
   <p style="padding:16px;color:#f0f3f8;background:#0d0f14;font-family:sans-serif;">
-    Kolam Studio needs JavaScript to draw and export videos.
+    Kolam App needs JavaScript to draw and export videos.
   </p>
 </noscript>
 

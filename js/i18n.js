@@ -3,7 +3,7 @@
 export const I18N = {
   en: {
     brandPrefix: 'Kolam',
-    brandSuffix: 'Studio',
+    brandSuffix: 'App',
 
     statusChoose: 'Choose an image',
     statusLoaded: 'Loaded {w}×{h}',
@@ -31,6 +31,12 @@ export const I18N = {
     samples: 'Samples',
     sampleLotus: 'Lotus',
     sampleDiamond: 'Diamond',
+    sampleSikku: 'Sikku Kolam',
+    bwTitle: 'Make it Black & White',
+    bwHint: 'Paste this prompt with your colour kolam photo into ChatGPT, then upload the black & white result here. Best for Line and Dot Kolam.',
+    bwPromptText: 'Convert the uploaded kolam/rangoli photo into a clean black-and-white line drawing that I can trace in an app. Rules:\n1) Pure white background, solid black lines only - no colour, no shading, no gradients.\n2) Keep every loop, curve and dot in exactly the same place and shape; do not add, remove or simplify anything.\n3) Remove the floor, frame, hands, shadows and photo background completely.\n4) Make all lines the same even thickness, sharp and fully connected.\n5) Centre the design and fill the whole square frame.',
+    copyPrompt: 'Copy prompt',
+    bwCopied: 'Copied! Now paste it in ChatGPT with your colour photo.',
 
     traceSettings: '2 · Trace Settings',
     thresholdLabel: 'Contrast Threshold',
@@ -68,7 +74,7 @@ export const I18N = {
     modeLineSub: 'Trace the outlines and draw with rice flour',
     modeColor: 'Color Kolam',
     modeColorSub: 'Trace, then fill with the colours of your image',
-    modeDot: 'Dot Kolam',
+    modeDot: 'Dot / Sikku Kolam',
     modeDotSub: 'Place the pulli dots first, then one unbroken line around them',
 
     flourColor: 'Flour Colour',
@@ -102,7 +108,7 @@ export const I18N = {
 
   ta: {
     brandPrefix: 'கோலம்',
-    brandSuffix: 'ஸ்டுடியோ',
+    brandSuffix: 'ஆப்',
 
     statusChoose: 'படத்தைத் தேர்ந்தெடுக்கவும்',
     statusLoaded: 'ஏற்றப்பட்டது {w}×{h}',
@@ -130,6 +136,12 @@ export const I18N = {
     samples: 'மாதிரிகள்',
     sampleLotus: 'தாமரை',
     sampleDiamond: 'வைரக் கோலம்',
+    sampleSikku: 'சிக்கு கோலம்',
+    bwTitle: 'கருப்பு வெள்ளை ஆக்குங்கள்',
+    bwHint: 'இந்த prompt-ஐ உங்கள் வண்ணக் கோலம் புகைப்படத்துடன் ChatGPT-இல் ஒட்டுங்கள், பின் கிடைக்கும் கருப்பு வெள்ளை படத்தை இங்கே பதிவேற்றுங்கள். கோட்டு மற்றும் புள்ளி கோலத்திற்கு சிறந்தது.',
+    bwPromptText: 'பதிவேற்றிய கோலம்/ரங்கோலி புகைப்படத்தை ஒரு app-இல் வரைய(trace) உதவும் சுத்தமான கருப்பு-வெள்ளை கோட்டு வரைபடமாக மாற்றுங்கள். விதிகள்:\n1) முற்றிலும் வெள்ளை பின்னணி, திடமான கருப்பு கோடுகள் மட்டும் - நிறம், நிழல், gradient வேண்டாம்.\n2) ஒவ்வொரு சுழற்சி, வளைவு, புள்ளியும் அதே இடத்தில் அதே வடிவத்தில் இருக்கட்டும்; எதையும் சேர்க்காதீர்கள், நீக்காதீர்கள், எளிமைப்படுத்தாதீர்கள்.\n3) தரை, சட்டம், கைகள், நிழல்கள், புகைப்பட பின்னணியை முழுவதும் நீக்குங்கள்.\n4) எல்லா கோடுகளும் ஒரே தடிமனில், கூர்மையாக, முழுவதும் இணைந்திருக்கட்டும்.\n5) வடிவமைப்பை நடுவில் வைத்து முழு சதுர சட்டத்தையும் நிரப்புங்கள்.',
+    copyPrompt: 'Prompt-ஐ நகலெடு',
+    bwCopied: 'நகலெடுக்கப்பட்டது! இப்போது உங்கள் வண்ணப் புகைப்படத்துடன் ChatGPT-இல் ஒட்டுங்கள்.',
 
     traceSettings: '2 · அமைப்புகள்',
     thresholdLabel: 'தெளிவு அளவு',
@@ -167,7 +179,7 @@ export const I18N = {
     modeLineSub: 'வரையறைகளை வரைந்து அரிசி மாவால் வரையும்',
     modeColor: 'கலர் கோலம்',
     modeColorSub: 'வரைந்த பின் படத்தின் நிறங்களால் நிரப்பும்',
-    modeDot: 'புள்ளி கோலம்',
+    modeDot: 'புள்ளி / சிக்கு கோலம்',
     modeDotSub: 'முதலில் புள்ளிகளை வைத்து பின் ஒரே தொடர்கோட்டால் சுற்றி வரையும்',
 
     flourColor: 'மாவு நிறம்',

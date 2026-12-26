@@ -80,8 +80,8 @@ export class WebMMuxer {
       this._concat([
         this._el([0x2a, 0xd7, 0xb1], this._uint(1000000)),
         this._el([0x44, 0x89], this._float64(this.durationMs)),
-        this._el([0x4d, 0x80], this._str('KolamStudio')),
-        this._el([0x57, 0x41], this._str('KolamStudio'))
+        this._el([0x4d, 0x80], this._str('KolamApp')),
+        this._el([0x57, 0x41], this._str('KolamApp'))
       ])
     );
 
@@ -274,7 +274,7 @@ export class MP4Muxer {
     const stco = fullBox('stco', 0, 0, u32(1), u32(mdatDataStart));
 
     const compressorName = new Uint8Array(32);
-    const name = str('Kolam Studio');
+    const name = str('Kolam App');
     compressorName[0] = name.length;
     compressorName.set(name, 1);
 
