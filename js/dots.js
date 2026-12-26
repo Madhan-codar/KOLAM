@@ -240,6 +240,27 @@ export function detectDots(imageData) {
   }
   if (cells.size < 3) return null;
 
+  // Fill cells implied by neighbouring rows: in a pulli grid each row's span
+  // changes gradually (rectangular rows keep the same span, diamond rows grow
+  // or shrink by about one cell). Dots covered by the drawn line in the photo
+  // are missing as blobs, but their row span is still implied by the rows above
+  // and below.
+  const rowSpans = ys.map((_, row) => {
+    const colsPresent = [...cells.values()].filter(cell => cell.row === row).map(cell => cell.col);
+    return colsPresent.length ? { min: Math.min(...colsPresent), max: Math.max(...colsPresent) } : null;
+  });
+  for (let row = 1; row < ys.length - 1; row++) {
+    const prev = rowSpans[row - 1];
+    const next = rowSpans[row + 1];
+    if (!prev || !next) continue;
+    const expectedMin = Math.round((prev.min + next.min) / 2);
+    const expectedMax = Math.round((prev.max + next.max) / 2);
+    for (let col = expectedMin; col <= expectedMax; col++) {
+      const key = `${col},${row}`;
+      if (!cells.has(key)) cells.set(key, { col, row, x: xs[col], y: ys[row] });
+    }
+  }
+
   // Fill only interior holes: a missing cell surrounded on at least three
   // sides was almost certainly covered by the drawn line in the photo.
   for (let pass = 0; pass < 3; pass++) {
@@ -324,9 +345,9 @@ export function traceKolamLine(imageData, dots, spacing, bounds = null) {
   }
 
   let strokes = tracePaths(mask, width, height, {
-    minLength: Math.max(5, spacing * 0.22),
-    epsilon: 1.2,
-    smoothing: 1
+    minLength: Math.max(4, spacing * 0.16),
+    epsilon: 0.7,
+    smoothing: 0
   });
   if (!strokes.length) return [];
 
@@ -339,7 +360,7 @@ export function traceKolamLine(imageData, dots, spacing, bounds = null) {
 
   const kept = strokes.filter(stroke => {
     const length = pathLength(stroke);
-    if (length < spacing * 0.35) return false;
+    if (length < spacing * 0.22) return false;
 
     let inside = 0;
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;

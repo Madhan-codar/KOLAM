@@ -169,7 +169,7 @@ function saveSettings() {
 
 /* ---------------- Error reporting ---------------- */
 
-const WEB_VERSION = '2.0.9';
+const WEB_VERSION = '2.0.10';
 
 function reportError(err) {
   const message = (err && (err.message || (err.reason && err.reason.message))) || String(err);
@@ -1107,7 +1107,7 @@ function scaleDotLayout(result, imageW, imageH, W, H) {
     dots: result.dots.map(d => ({ x: d.x * scale + offsetX, y: d.y * scale + offsetY })),
     radius: Math.max(2, result.dotRadius * scale),
     strokes: result.strokes.map(stroke => stroke.map(p => ({ x: p.x * scale + offsetX, y: p.y * scale + offsetY }))),
-    lineWidth: Math.max(2, 3.5 * scale)
+    lineWidth: Math.max(3, 5 * scale)
   };
 }
 
