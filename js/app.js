@@ -27,7 +27,7 @@ const els = {
   threshold: $('threshold'),
   threshVal: $('threshVal'),
 
-  progressFill: $('progressFill'),
+  seekBar: $('seekBar'),
   timeElapsed: $('timeElapsed'),
   timeTotal: $('timeTotal'),
 
@@ -169,7 +169,7 @@ function saveSettings() {
 
 /* ---------------- Error reporting ---------------- */
 
-const WEB_VERSION = '2.0.14';
+const WEB_VERSION = '2.0.15';
 
 function reportError(err) {
   const message = (err && (err.message || (err.reason && err.reason.message))) || String(err);
@@ -237,6 +237,12 @@ function updateRecordLabel() {
 function formatTime(secs) {
   const s = Math.max(0, Math.floor(secs));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function setProgress(p) {
+  const v = Math.max(0, Math.min(1, p));
+  if (els.seekBar) els.seekBar.value = String(Math.round(v * 1000));
+  els.timeElapsed.textContent = formatTime(v * state.duration);
 }
 
 function formatBytes(bytes) {
@@ -504,7 +510,7 @@ function traceCurrentImage({ auto = false, play = false } = {}) {
       setStatus('statusPathsReady', { n: paths.length }, 'active');
       els.playBtn.disabled = false;
       els.recordBtn.disabled = false;
-      els.progressFill.style.width = '100%';
+      setProgress(1);
       els.timeElapsed.textContent = formatTime(state.duration);
       els.timeTotal.textContent = formatTime(state.duration);
       if (play) startPreview();
@@ -542,7 +548,7 @@ function stopPlayback(cancelExport = false) {
   }
 }
 
-function startPreview() {
+function startPreview(fromProgress = 0) {
   if (!state.rawPaths.length) return;
   if (animFrame) cancelAnimationFrame(animFrame);
 
@@ -553,7 +559,7 @@ function startPreview() {
   renderer.resetArt();
 
   const durationMs = state.duration * 1000;
-  const startTime = performance.now();
+  const startTime = performance.now() - fromProgress * durationMs;
 
   function step(now) {
     try {
@@ -561,8 +567,7 @@ function startPreview() {
       if (state.mode === 'color' && state.colorResult) drawColorStage(progress);
       else if (state.mode === 'dot' && state.dotResult) drawDotStage(progress);
       else renderer.drawFrame(progress);
-      els.progressFill.style.width = `${(progress * 100).toFixed(1)}%`;
-      els.timeElapsed.textContent = formatTime(progress * state.duration);
+      setProgress(progress);
 
       if (progress < 1) {
         animFrame = requestAnimationFrame(step);
@@ -595,6 +600,24 @@ els.playBtn.addEventListener('click', () => {
     return;
   }
   startPreview();
+});
+
+// Timeline scrubbing (like YouTube): drag to jump forward/back in the preview.
+els.seekBar.addEventListener('input', () => {
+  if (isExporting || !state.rawPaths.length) return;
+  const fraction = Number(els.seekBar.value) / 1000;
+  if (isPlaying) {
+    startPreview(fraction);
+    return;
+  }
+  try {
+    if (state.mode === 'dot' && state.dotResult) drawDotStage(fraction);
+    else if (state.mode === 'color' && state.colorResult) drawColorStage(fraction);
+    else renderer.drawFrame(fraction);
+    els.timeElapsed.textContent = formatTime(fraction * state.duration);
+  } catch (err) {
+    reportError(err);
+  }
 });
 
 /* ---------------- Export ---------------- */
@@ -684,8 +707,7 @@ els.recordBtn.addEventListener('click', async () => {
       format: 'mp4',
       onProgress: progress => {
         const pct = Math.round(progress * 100);
-        els.progressFill.style.width = `${pct}%`;
-        els.timeElapsed.textContent = formatTime(progress * state.duration);
+        setProgress(progress);
         setStatus('statusCreatingPct', { p: pct }, 'recording');
       },
       isCancelled: () => exportCancelled
@@ -713,7 +735,7 @@ els.recordBtn.addEventListener('click', async () => {
     els.recordBtn.classList.add('btn-primary');
     els.recordBtn.classList.remove('btn-danger');
     updateRecordLabel();
-    if (exportCancelled) els.progressFill.style.width = '0%';
+    if (exportCancelled) setProgress(0);
   }
 });
 
@@ -1087,7 +1109,7 @@ function traceColorImage() {
   setStatus('statusPathsReady', { n: result.regions.length }, 'active');
   els.playBtn.disabled = false;
   els.recordBtn.disabled = false;
-  els.progressFill.style.width = '100%';
+  setProgress(1);
   els.timeElapsed.textContent = formatTime(state.duration);
   els.timeTotal.textContent = formatTime(state.duration);
 }
@@ -1217,7 +1239,7 @@ function traceDotImage() {
   setStatus('statusPathsReady', { n: result.dots.length }, 'active');
   els.playBtn.disabled = false;
   els.recordBtn.disabled = false;
-  els.progressFill.style.width = '100%';
+  setProgress(1);
   els.timeElapsed.textContent = formatTime(state.duration);
   els.timeTotal.textContent = formatTime(state.duration);
 }

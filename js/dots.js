@@ -1,7 +1,8 @@
 /* Kolam Studio - pulli (dot) detection and continuous kolam line */
 
-import { tracePaths, pathLength } from './trace.js';
+import { tracePaths, pathLength, simplifyRDP } from './trace.js';
 import { skeletonTrail } from './trail.js';
+import { trailFromStrokes } from './segmentTrail.js';
 
 const DOT_MIN_AREA = 3;
 const DOT_MAX_AREA = 260;
@@ -440,6 +441,88 @@ function traceKolamStrokes(imageData, dots, spacing, bounds = null) {
 }
 
 /**
+ * Remove retraced runs from a trail: where the walk goes back over a segment
+ * it already drew (from pairing odd junctions), skip to the end of that
+ * run and start a fresh sub-stroke there instead of drawing over the same
+ * line again. Legitimate crossings are kept because only sustained reverse
+ * overlaps (8+ dense steps following an earlier segment backwards) count.
+ */
+function removeRetraces(points) {
+  const dense = [];
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    const d = Math.hypot(b.x - a.x, b.y - a.y);
+    const steps = Math.max(1, Math.ceil(d));
+    for (let j = 0; j < steps; j++) {
+      dense.push({ x: a.x + ((b.x - a.x) * j) / steps, y: a.y + ((b.y - a.y) * j) / steps });
+    }
+  }
+  if (points.length) dense.push(points[points.length - 1]);
+  if (dense.length < 3) return [points];
+
+  const cell = 2;
+  const grid = new Map();
+  const keyOf = (x, y) => Math.floor(x / cell) + ',' + Math.floor(y / cell);
+  const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+
+  const strokes = [];
+  let current = [];
+  const addPoint = (p, index) => {
+    current.push(p);
+    const k = keyOf(p.x, p.y);
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k).push({ x: p.x, y: p.y, i: index });
+  };
+
+  let i = 0;
+  while (i < dense.length) {
+    const p = dense[i];
+    const gx = Math.floor(p.x / cell);
+    const gy = Math.floor(p.y / cell);
+    let bestJ = -1;
+    for (let oy = gy - 1; oy <= gy + 1; oy++) {
+      for (let ox = gx - 1; ox <= gx + 1; ox++) {
+        const bucket = grid.get(ox + ',' + oy) || [];
+        for (const q of bucket) {
+          if (i - q.i > 80 && dist2(p, q) <= 4 && (bestJ < 0 || q.i < bestJ)) bestJ = q.i;
+        }
+      }
+    }
+
+    if (bestJ >= 0) {
+      let matched = 0;
+      while (
+        i + matched < dense.length &&
+        bestJ - matched >= 0 &&
+        dist2(dense[i + matched], dense[bestJ - matched]) <= 6.25
+      ) {
+        matched++;
+      }
+      if (matched >= 8) {
+        if (current.length > 1) strokes.push(current);
+        current = [];
+        // Restart at the end of the retraced run (already drawn territory),
+        // then continue with the new segment that follows it.
+        const restart = dense[i + matched - 1];
+        addPoint(restart, i + matched - 1);
+        i += matched;
+        continue;
+      }
+    }
+
+    addPoint(p, i);
+    i++;
+  }
+  if (current.length > 1) strokes.push(current);
+
+  const simplified = strokes
+    .map(stroke => simplifyRDP(stroke, 0.6))
+    .filter(stroke => stroke.length > 2 && pathLength(stroke) > 1);
+  return simplified.length ? simplified : [points];
+}
+
+/**
  * Trace the kolam line as one continuous trail where possible.
  * The skeleton graph is walked with an Eulerian trail (pairing leftover
  * odd junctions by duplicating the shortest connecting segment), so the
@@ -472,11 +555,22 @@ export function traceKolamLine(imageData, dots, spacing, bounds = null) {
     minY: Math.min(...dots.map(d => d.y)) - spacing * 1.35,
     maxY: Math.max(...dots.map(d => d.y)) + spacing * 1.35
   };
+  // Preferred: one-go trail through the clean centreline segments. This
+  // graph is nearly Eulerian, so almost nothing is retraced.
+  const strokes = traceKolamStrokes(imageData, dots, spacing, bounds);
+  const segmentTrail = trailFromStrokes(strokes, spacing, region);
+  if (segmentTrail && segmentTrail.length > 10) {
+    const strokeTotal = strokes.reduce((sum, stroke) => sum + pathLength(stroke), 0);
+    if (pathLength(segmentTrail) >= strokeTotal * 0.8) {
+      return removeRetraces(segmentTrail);
+    }
+  }
+
   const trail = skeletonTrail(restricted, width, height, spacing, region);
   if (trail && trail.length > 10 && pathLength(trail) >= spacing * 2) {
-    return [trail];
+    return removeRetraces(trail);
   }
-  return traceKolamStrokes(imageData, dots, spacing, bounds);
+  return strokes;
 }
 
 /** Full pulli kolam extraction: dots first, then the traced line strokes. */

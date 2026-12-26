@@ -1,6 +1,6 @@
 /* Kolam Studio service worker - offline-first shell */
 
-const CACHE = 'kolam-studio-v9';
+const CACHE = 'kolam-studio-v10';
 
 const ASSETS = [
   './',
