@@ -173,7 +173,7 @@ function saveSettings() {
 
 /* ---------------- Error reporting ---------------- */
 
-const WEB_VERSION = '2.0.17';
+const WEB_VERSION = '2.0.18';
 
 function reportError(err) {
   const message = (err && (err.message || (err.reason && err.reason.message))) || String(err);
@@ -422,26 +422,6 @@ function handleFile(file) {
 
 /* ---------------- Samples ---------------- */
 
-const SAMPLE_LOTUS = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
-<rect width="400" height="400" fill="#ffffff"/>
-<g fill="none" stroke="#111111" stroke-width="6" stroke-linecap="round">
-<path d="M200 45 C 265 115, 265 190, 200 250 C 135 190, 135 115, 200 45 Z"/>
-<path d="M200 45 C 265 115, 265 190, 200 250 C 135 190, 135 115, 200 45 Z" transform="rotate(90 200 200)"/>
-<path d="M200 45 C 265 115, 265 190, 200 250 C 135 190, 135 115, 200 45 Z" transform="rotate(180 200 200)"/>
-<path d="M200 45 C 265 115, 265 190, 200 250 C 135 190, 135 115, 200 45 Z" transform="rotate(270 200 200)"/>
-<circle cx="200" cy="200" r="24"/>
-<circle cx="200" cy="200" r="10"/>
-</g></svg>`;
-
-const SAMPLE_DIAMOND = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
-<rect width="400" height="400" fill="#ffffff"/>
-<g fill="none" stroke="#111111" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
-<path d="M200 35 C 300 135, 300 265, 200 365 C 100 265, 100 135, 200 35 Z"/>
-<path d="M200 85 C 270 155, 270 245, 200 315 C 130 245, 130 155, 200 85 Z"/>
-<path d="M200 135 C 240 175, 240 225, 200 265 C 160 225, 160 175, 200 135 Z"/>
-<path d="M35 200 C 135 100, 265 100, 365 200 C 265 300, 135 300, 35 200 Z"/>
-</g></svg>`;
-
 const SAMPLE_SIKKU = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
 <rect width="400" height="400" fill="#000000"/>
 <g fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
@@ -466,8 +446,6 @@ const SAMPLE_SIKKU = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height
 </g></svg>`;
 
 const SAMPLES = [
-  { key: 'lotus', labelKey: 'sampleLotus', svg: SAMPLE_LOTUS },
-  { key: 'diamond', labelKey: 'sampleDiamond', svg: SAMPLE_DIAMOND },
   { key: 'sikku', labelKey: 'sampleSikku', svg: SAMPLE_SIKKU }
 ];
 
