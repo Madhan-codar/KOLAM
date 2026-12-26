@@ -443,7 +443,70 @@ export function skeletonTrail(maskInput, width, height, spacing = 24, region = n
     .sort((a, b) => nodes[a].y - nodes[b].y || nodes[a].x - nodes[b].x);
   const startNode = startCandidates[0];
 
-  // Hierholzer: build the Eulerian trail/circuit.
+  // Hierholzer: build the Eulerian trail/circuit, biased so the pen
+  // spreads cluster by cluster: finish the current cluster first, prefer
+  // going straight through crossings, and only then move to the next
+  // cluster (rings around the centre, clockwise from the top).
+  const clusterArea = region || {
+    minX: Math.min(...nodes.map(n => n.x)),
+    maxX: Math.max(...nodes.map(n => n.x)),
+    minY: Math.min(...nodes.map(n => n.y)),
+    maxY: Math.max(...nodes.map(n => n.y))
+  };
+  const block = Math.max(8, spacing * 3);
+  const clusterOf = (x, y) => ({
+    col: Math.floor((x - clusterArea.minX) / block),
+    row: Math.floor((y - clusterArea.minY) / block)
+  });
+  const centerCol = Math.floor(((clusterArea.minX + clusterArea.maxX) / 2 - clusterArea.minX) / block);
+  const centerRow = Math.floor(((clusterArea.minY + clusterArea.maxY) / 2 - clusterArea.minY) / block);
+  const clusterRank = new Map();
+  {
+    const keys = new Map();
+    const addKey = (x, y) => {
+      const { col, row } = clusterOf(x, y);
+      keys.set(`${col},${row}`, { col, row });
+    };
+    for (const node of nodes) addKey(node.x, node.y);
+    for (const edge of workEdges) {
+      const mid = edge.points[Math.floor(edge.points.length / 2)];
+      if (mid) addKey(mid.x, mid.y);
+    }
+    const sorted = [...keys.values()].sort((a, b) => {
+      const ringA = Math.max(Math.abs(a.col - centerCol), Math.abs(a.row - centerRow));
+      const ringB = Math.max(Math.abs(b.col - centerCol), Math.abs(b.row - centerRow));
+      if (ringA !== ringB) return ringA - ringB;
+      const angA = (Math.atan2(a.row - centerRow, a.col - centerCol) + Math.PI / 2 + Math.PI * 2) % (Math.PI * 2);
+      const angB = (Math.atan2(b.row - centerRow, b.col - centerCol) + Math.PI / 2 + Math.PI * 2) % (Math.PI * 2);
+      return angA - angB;
+    });
+    sorted.forEach((cell, index) => clusterRank.set(`${cell.col},${cell.row}`, index));
+  }
+  const rankAt = (x, y) => {
+    const { col, row } = clusterOf(x, y);
+    return clusterRank.get(`${col},${row}`) ?? 999;
+  };
+
+  const edgeMidpoint = edge => edge.points[Math.floor(edge.points.length / 2)] || edge.points[0];
+  const directionAt = (edge, atNode) => {
+    const pts = edge.points;
+    if (pts.length < 2) return { x: 0, y: 0 };
+    let vx;
+    let vy;
+    if (edge.from === atNode && edge.to !== atNode) {
+      vx = pts[1].x - pts[0].x;
+      vy = pts[1].y - pts[0].y;
+    } else if (edge.to === atNode && edge.from !== atNode) {
+      vx = pts[pts.length - 1].x - pts[pts.length - 2].x;
+      vy = pts[pts.length - 1].y - pts[pts.length - 2].y;
+    } else {
+      vx = pts[1].x - pts[0].x;
+      vy = pts[1].y - pts[0].y;
+    }
+    const len = Math.hypot(vx, vy) || 1;
+    return { x: vx / len, y: vy / len };
+  };
+
   const adjacency = new Map();
   workEdges.forEach((edge, edgeIndex) => {
     if (!adjacency.has(edge.from)) adjacency.set(edge.from, []);
@@ -454,23 +517,48 @@ export function skeletonTrail(maskInput, width, height, spacing = 24, region = n
 
   const usedEdge = new Uint8Array(workEdges.length);
   const stack = [startNode];
+  const stackEdges = [null];
   const circuit = [];
   while (stack.length) {
     const v = stack[stack.length - 1];
     const list = adjacency.get(v) || [];
-    let found = null;
-    while (list.length) {
-      const candidate = list.pop();
-      if (!usedEdge[candidate.edgeIndex]) {
-        found = candidate;
-        break;
+    const incomingEdgeId = stackEdges[stack.length - 1];
+    const dirIn = incomingEdgeId === null || incomingEdgeId === undefined
+      ? null
+      : directionAt(workEdges[incomingEdgeId], v);
+    const currentRank = rankAt(nodes[v].x, nodes[v].y);
+
+    let bestIndex = -1;
+    let best = null;
+    for (let i = 0; i < list.length; i++) {
+      const candidate = list[i];
+      if (usedEdge[candidate.edgeIndex]) continue;
+      const edge = workEdges[candidate.edgeIndex];
+      const mid = edgeMidpoint(edge);
+      const rank = rankAt(mid.x, mid.y);
+      const dirOut = directionAt(edge, v);
+      const straight = dirIn ? dirIn.x * dirOut.x + dirIn.y * dirOut.y : 0;
+      const stayPenalty = rank === currentRank ? 0 : 1;
+      const score = { stayPenalty, straight, rank };
+      if (
+        !best ||
+        score.stayPenalty < best.stayPenalty ||
+        (score.stayPenalty === best.stayPenalty && score.straight > best.straight) ||
+        (score.stayPenalty === best.stayPenalty && score.straight === best.straight && score.rank < best.rank)
+      ) {
+        best = score;
+        bestIndex = i;
       }
     }
-    if (!found) {
+
+    if (bestIndex < 0) {
       circuit.push(stack.pop());
+      stackEdges.pop();
     } else {
-      usedEdge[found.edgeIndex] = 1;
-      stack.push(found.to);
+      const [chosen] = list.splice(bestIndex, 1);
+      usedEdge[chosen.edgeIndex] = 1;
+      stack.push(chosen.to);
+      stackEdges.push(chosen.edgeIndex);
     }
   }
   const trailNodes = circuit.reverse();
