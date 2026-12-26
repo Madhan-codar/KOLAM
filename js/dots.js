@@ -440,54 +440,6 @@ function traceKolamStrokes(imageData, dots, spacing, bounds = null) {
 }
 
 /**
- * Split polylines into runs by screen quadrant (the + centre lines through
- * the dot-grid centre) and order the runs quadrant by quadrant clockwise,
- * starting from the quadrant where the trail begins. Drawing then fills
- * one part of the design at a time instead of criss-crossing everywhere.
- */
-export function groupRunsByQuadrants(polylines, dots, spacing) {
-  if (!polylines.length || !dots.length) return polylines;
-
-  const centerX = (Math.min(...dots.map(d => d.x)) + Math.max(...dots.map(d => d.x))) / 2;
-  const centerY = (Math.min(...dots.map(d => d.y)) + Math.max(...dots.map(d => d.y))) / 2;
-  // Clockwise order: top-left 0, top-right 1, bottom-right 2, bottom-left 3.
-  const quadrantOf = p => (p.y < centerY ? (p.x < centerX ? 0 : 1) : (p.x < centerX ? 3 : 2));
-
-  const runs = [];
-  for (const line of polylines) {
-    if (line.length < 2) continue;
-    let current = [line[0]];
-    let currentQuadrant = quadrantOf(line[0]);
-    for (let i = 1; i < line.length; i++) {
-      const q = quadrantOf(line[i]);
-      if (q !== currentQuadrant) {
-        if (current.length > 1 && pathLength(current) >= spacing * 0.1) {
-          runs.push({ q: currentQuadrant, points: current });
-        }
-        current = [line[i - 1], line[i]];
-        currentQuadrant = q;
-      } else {
-        current.push(line[i]);
-      }
-    }
-    if (current.length > 1 && pathLength(current) >= spacing * 0.1) {
-      runs.push({ q: currentQuadrant, points: current });
-    }
-  }
-  if (!runs.length) return polylines;
-
-  const startQuadrant = quadrantOf(polylines[0][0]);
-  const ordered = [];
-  for (let offset = 0; offset < 4; offset++) {
-    const q = (startQuadrant + offset) % 4;
-    for (const run of runs) {
-      if (run.q === q) ordered.push(run.points);
-    }
-  }
-  return ordered.length ? ordered : polylines;
-}
-
-/**
  * Trace the kolam line as one continuous trail where possible.
  * The skeleton graph is walked with an Eulerian trail (pairing leftover
  * odd junctions by duplicating the shortest connecting segment), so the
@@ -522,9 +474,9 @@ export function traceKolamLine(imageData, dots, spacing, bounds = null) {
   };
   const trail = skeletonTrail(restricted, width, height, spacing, region);
   if (trail && trail.length > 10 && pathLength(trail) >= spacing * 2) {
-    return groupRunsByQuadrants([trail], dots, spacing);
+    return [trail];
   }
-  return groupRunsByQuadrants(traceKolamStrokes(imageData, dots, spacing, bounds), dots, spacing);
+  return traceKolamStrokes(imageData, dots, spacing, bounds);
 }
 
 /** Full pulli kolam extraction: dots first, then the traced line strokes. */
